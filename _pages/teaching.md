@@ -11,11 +11,11 @@ nav_order: 6
 
 Courses I teach at the University of South Carolina:
 
-- **AESP 420 — Flight & Orbital Mechanics** — Fall 2026
-- **AESP 466 — Flight Dynamics & Control** — Spring 2025; Spring 2027
-- **EMCH 367 — Controls**
+- **AESP 420 — Flight & Orbital Mechanics** — Spring 2023; Spring 2024; Fall 2025; Fall 2026
+- **AESP 466 — Flight Dynamics & Control** — Spring 2024; Spring 2025; Spring 2027
+- **EMCH 367 — Controls** — Fall 2022; Spring 2023; Fall 2023; Fall 2024; Fall 2025; Spring 2026; Fall 2026
 - **EMCH 792 — Nonlinear Control** — Spring 2025
-- **ENCP 101 — Honors Introduction to Engineering** — co-instructor
+- **ENCP 101 — Honors Introduction to Engineering** — co-instructor, Fall 2025
 
 Earlier, I served as a teaching assistant for the *Dynamics and Control Laboratory* at the Georgia Institute of Technology and for *Theory of Flight Vehicle Guidance and Control* at Seoul National University.
 
