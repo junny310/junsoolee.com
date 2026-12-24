@@ -68,6 +68,7 @@
 
 - name: Ryan Tiburzi
   group: Undergraduate Researchers
+  image: /assets/img/members/ryan-tiburzi.jpg
   bio: Undergraduate researcher developing a grid digital twin for geomagnetically induced current.
   topic: Grid digital twin for geomagnetic disturbance.
 
