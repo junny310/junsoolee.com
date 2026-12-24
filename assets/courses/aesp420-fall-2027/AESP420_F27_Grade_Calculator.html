@@ -59,8 +59,7 @@ ul{padding-left:1.2rem;margin:0}
 <h2>How to enter the scores</h2>
 <ul>
 <li><strong>Homework and exams.</strong> Include the bonus points in the score. For example, 84 points and 12 bonus points are entered as 96. Late homework is entered after the 30% penalty.</li>
-<li><strong>Attendance.</strong> Enter the percentage of classes attended. An excused absence counts as attended.</li>
-<li><strong>Participation bonus.</strong> Enter the points out of 100. They come from homework submitted in full and on time (25), exams taken as scheduled (15), attendance record (30), class participation (20) and course evaluation (10).</li>
+<li><strong>Participation.</strong> This grade has two fields. The attendance rate is the percentage of classes attended, and an excused absence counts as attended. The bonus score is out of 100 points and adds up to 5% to the final grade. The points come from homework submitted in full and on time (25), exams taken as scheduled (15), attendance record (30), class participation (20) and course evaluation (10).</li>
 </ul>
 <h2>What the total means</h2>
 <ul>
@@ -82,8 +81,8 @@ const ITEMS = [
   {name: 'Exam 1', weight: 20, max: 110},
   {name: 'Exam 2', weight: 20, max: 110},
   {name: 'Final exam', weight: 30, max: 120},
-  {name: 'Attendance (%)', weight: 5, max: 100},
-  {name: 'Participation bonus', weight: 5, max: 100, bonus: true}
+  {name: 'Participation, attendance rate (%)', weight: 5, max: 100},
+  {name: 'Participation, bonus score', weight: 5, max: 100, bonus: true}
 ];
 const $ = id => document.getElementById(id);
 const fmt = x => (Math.round((x + 1e-9) * 100) / 100).toFixed(2);

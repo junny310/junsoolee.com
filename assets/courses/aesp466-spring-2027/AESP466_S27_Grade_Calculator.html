@@ -20,6 +20,8 @@
   th:first-child { text-align: left; }
   thead th { background: var(--tint); font-size: .9rem; }
   tbody th { font-weight: normal; }
+  tbody tr:has(+ .part) > * { border-bottom: 0; }
+  .part th:first-child { padding-left: 28px; }
   .hint { display: block; color: var(--muted); font-size: .85rem; }
   .error { display: block; color: var(--error); font-size: .85rem; font-weight: bold; }
   .error:empty { display: none; }
@@ -65,6 +67,7 @@
     <ul>
       <li>Points = score &times; weight / 100. The total is the sum of all points.</li>
       <li>Include your bonus points in the homework and exam scores. For example, 95 plus a 10-point bonus is 105.</li>
+      <li>Participation has two parts, the attendance rate (5%) and the participation bonus (up to +5%).</li>
       <li>For late homework, enter the score after the penalty.</li>
       <li>With every bonus, the highest possible total is 120.</li>
       <li>Grade reductions for three or more unexcused absences are not included.</li>
@@ -76,7 +79,8 @@
 <script>
 // Weights follow the Spring 2027 syllabus. "max" includes the bonus points.
 const ITEMS = [
-  { id: "attendance", name: "Attendance", hint: "Attendance rate in %, 0 to 100", weight: 5, max: 100 },
+  { id: "participation", name: "Participation", hint: "Attendance rate in %, 0 to 100", weight: 5, max: 100 },
+  { id: "participation-bonus", name: "Participation bonus", hint: "Bonus score, 0 to 100", weight: 5, max: 100, bonus: true, part: true },
   { id: "hw1", name: "Homework 1", hint: "0 to 120 with bonus", weight: 5, max: 120 },
   { id: "hw2", name: "Homework 2", hint: "0 to 120 with bonus", weight: 5, max: 120 },
   { id: "hw3", name: "Homework 3", hint: "0 to 120 with bonus", weight: 5, max: 120 },
@@ -84,15 +88,14 @@ const ITEMS = [
   { id: "hw5", name: "Homework 5", hint: "0 to 120 with bonus", weight: 5, max: 120 },
   { id: "exam1", name: "Exam 1", hint: "0 to 110 with bonus", weight: 20, max: 110 },
   { id: "exam2", name: "Exam 2", hint: "0 to 110 with bonus", weight: 20, max: 110 },
-  { id: "final", name: "Final exam", hint: "0 to 120 with bonus", weight: 30, max: 120 },
-  { id: "participation", name: "Participation bonus", hint: "0 to 100", weight: 5, max: 100, bonus: true }
+  { id: "final", name: "Final exam", hint: "0 to 120 with bonus", weight: 30, max: 120 }
 ];
 
 const rows = document.getElementById("rows");
 const form = document.getElementById("form");
 
 rows.innerHTML = ITEMS.map(item => `
-  <tr>
+  <tr${item.part ? ' class="part"' : ""}>
     <th scope="row"><label for="${item.id}">${item.name}</label>
       <span class="hint" id="${item.id}-hint">${item.hint}</span>
       <span class="error" id="${item.id}-error" role="alert"></span></th>
