@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AESP 466 Grade Calculator, Spring 2027</title>
+<style>
+  :root { --garnet: #73000a; --ink: #1f1f1f; --muted: #595959; --line: #d9d5d2; --tint: #f6f3f1; --error: #b00020; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.5 Arial, Helvetica, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { margin: 0; font-size: 1.6rem; line-height: 1.25; color: var(--garnet); }
+  p { margin: 8px 0; }
+  .total { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+           margin: 20px 0; padding: 12px 20px; background: var(--garnet); color: #fff; }
+  .total h2 { margin: 0; font-size: 1.1rem; }
+  .total output { font-size: 2.4rem; font-weight: bold; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+  th:first-child { text-align: left; }
+  thead th { background: var(--tint); font-size: .9rem; }
+  tbody th { font-weight: normal; }
+  .hint { display: block; color: var(--muted); font-size: .85rem; }
+  .error { display: block; color: var(--error); font-size: .85rem; font-weight: bold; }
+  .error:empty { display: none; }
+  input { width: 6em; padding: 8px; border: 1px solid #767676; border-radius: 4px; font: inherit; text-align: right; }
+  input:focus-visible, button:focus-visible { outline: 3px solid #2a6fb0; outline-offset: 2px; }
+  input[aria-invalid="true"] { border: 2px solid var(--error); }
+  button { margin-top: 20px; padding: 10px 18px; border: 1px solid var(--garnet); border-radius: 4px; background: #fff; color: var(--garnet); font: inherit; cursor: pointer; }
+  button:hover { background: var(--tint); }
+  .notes { margin-top: 28px; }
+  .notes h2 { margin: 0 0 4px; font-size: 1.1rem; }
+  .notes ul { margin: 0; padding-left: 20px; }
+  @media (max-width: 480px) {
+    th, td { padding: 8px 5px; }
+    input { width: 4.6em; }
+    .total { padding: 10px 14px; }
+    .total output { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>AESP 466 Grade Calculator</h1>
+  <p>Spring 2027. Enter the scores you have so far. An empty field counts as 0.</p>
+
+  <div class="total">
+    <h2 id="total-label">Current weighted total</h2>
+    <output id="total" aria-labelledby="total-label">0.00</output>
+  </div>
+
+  <form id="form" autocomplete="off">
+    <table>
+      <thead>
+        <tr><th scope="col">Item</th><th scope="col">Your score</th><th scope="col">Weight</th><th scope="col">Points</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <button type="reset">Clear all</button>
+  </form>
+  <noscript><p>This calculator needs JavaScript. Please open the file in a web browser.</p></noscript>
+
+  <section class="notes">
+    <h2>How it works</h2>
+    <ul>
+      <li>Points = score &times; weight / 100. The total is the sum of all points.</li>
+      <li>Include your bonus points in the homework and exam scores. For example, 95 plus a 10-point bonus is 105.</li>
+      <li>For late homework, enter the score after the penalty.</li>
+      <li>With every bonus, the highest possible total is 120.</li>
+      <li>Grade reductions for three or more unexcused absences are not included.</li>
+      <li>Your scores stay on this page and are not saved or sent. The official grade is the one posted by the instructor.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+// Weights follow the Spring 2027 syllabus. "max" includes the bonus points.
+const ITEMS = [
+  { id: "attendance", name: "Attendance", hint: "Attendance rate in %, 0 to 100", weight: 5, max: 100 },
+  { id: "hw1", name: "Homework 1", hint: "0 to 120 with bonus", weight: 5, max: 120 },
+  { id: "hw2", name: "Homework 2", hint: "0 to 120 with bonus", weight: 5, max: 120 },
+  { id: "hw3", name: "Homework 3", hint: "0 to 120 with bonus", weight: 5, max: 120 },
+  { id: "hw4", name: "Homework 4", hint: "0 to 120 with bonus", weight: 5, max: 120 },
+  { id: "hw5", name: "Homework 5", hint: "0 to 120 with bonus", weight: 5, max: 120 },
+  { id: "exam1", name: "Exam 1", hint: "0 to 110 with bonus", weight: 20, max: 110 },
+  { id: "exam2", name: "Exam 2", hint: "0 to 110 with bonus", weight: 20, max: 110 },
+  { id: "final", name: "Final exam", hint: "0 to 120 with bonus", weight: 30, max: 120 },
+  { id: "participation", name: "Participation bonus", hint: "0 to 100", weight: 5, max: 100, bonus: true }
+];
+
+const rows = document.getElementById("rows");
+const form = document.getElementById("form");
+
+rows.innerHTML = ITEMS.map(item => `
+  <tr>
+    <th scope="row"><label for="${item.id}">${item.name}</label>
+      <span class="hint" id="${item.id}-hint">${item.hint}</span>
+      <span class="error" id="${item.id}-error" role="alert"></span></th>
+    <td><input id="${item.id}" type="text" inputmode="decimal" placeholder="0" aria-describedby="${item.id}-hint ${item.id}-error"></td>
+    <td>${item.bonus ? "+" : ""}${item.weight}%</td>
+    <td id="${item.id}-points">0.00</td>
+  </tr>`).join("");
+
+function format(value) {
+  return (Math.round((value + 1e-9) * 100) / 100).toFixed(2);
+}
+
+function update() {
+  let total = 0;
+  for (const item of ITEMS) {
+    const input = document.getElementById(item.id);
+    const text = input.value.trim();
+    const isNumber = /^(\d+\.?\d*|\.\d+)$/.test(text);
+    const valid = text === "" || (isNumber && Number(text) <= item.max);
+    const points = valid ? Number(text) * item.weight / 100 : 0;
+    const message = valid ? "" : `Enter a number from 0 to ${item.max}. Counted as 0 for now.`;
+    const error = document.getElementById(item.id + "-error");
+    if (error.textContent !== message) error.textContent = message;
+    input.setAttribute("aria-invalid", String(!valid));
+    document.getElementById(item.id + "-points").textContent = format(points);
+    total += points;
+  }
+  document.getElementById("total").textContent = format(total);
+}
+
+form.addEventListener("input", update);
+form.addEventListener("reset", () => setTimeout(update));
+form.addEventListener("submit", event => event.preventDefault());
+update();
+</script>
+</body>
+</html>

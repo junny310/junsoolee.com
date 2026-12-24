@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AESP 420 Grade Calculator, Fall 2027</title>
+<style>
+:root{color-scheme:light;--garnet:#73000a;--ink:#1d1d1f;--mute:#55555c;--line:#d9d9de;--bad:#b00020}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f7;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 16px 48px}
+h1{font-size:1.6rem;line-height:1.25;margin:0}
+.sub{margin:2px 0 14px;color:var(--mute)}
+.total{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 16px;background:var(--garnet);color:#fff;padding:12px 18px;border-radius:8px;margin:16px 0}
+.total h2{font-size:1.05rem;margin:0;font-weight:600}
+.total output{font-size:2.2rem;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.total small{font-size:1rem;font-weight:400}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:.875rem;color:var(--mute);vertical-align:bottom}
+tbody th{font-weight:500}
+label{display:block}
+.max{display:block;font-size:.875rem;font-weight:400;color:var(--mute)}
+input{scroll-margin-top:120px;width:6rem;min-height:44px;padding:6px 10px;font:inherit;text-align:right;border:1px solid #85858c;border-radius:6px;background:#fff;color:inherit}
+input:focus-visible,button:focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}
+input[aria-invalid=true]{border:2px solid var(--bad)}
+.err{display:block;color:var(--bad);font-size:.875rem;font-weight:400}
+.err:empty{display:none}
+button{margin:14px 0 0;min-height:44px;padding:8px 18px;font:inherit;border:1px solid var(--garnet);border-radius:6px;background:#fff;color:var(--garnet);cursor:pointer}
+section h2{font-size:1.1rem;margin:28px 0 6px}
+li{margin:4px 0}
+ul{padding-left:1.2rem;margin:0}
+@media(max-width:480px){th,td{padding:8px 6px}input{width:4.8rem}}
+@media print{.total{position:static;color:#000;background:none;border:2px solid #000}button{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>AESP 420 Grade Calculator</h1>
+<p class="sub">Flight and Orbital Mechanics, Fall 2027</p>
+<p>Enter your scores as posted on Blackboard. A field that is not entered counts as 0.</p>
+
+<div class="total">
+<h2 id="tl">Current weighted total</h2>
+<div><output id="total" aria-labelledby="tl">0.00</output> <small>out of 100</small></div>
+</div>
+
+<form id="f" autocomplete="off" novalidate>
+<table>
+<thead><tr><th scope="col">Item</th><th scope="col">Weight</th><th scope="col">Your score</th><th scope="col">Adds to total</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<button type="reset">Clear all scores</button>
+</form>
+<noscript><p><strong>This page needs JavaScript to compute the total.</strong></p></noscript>
+
+<section>
+<h2>How to enter the scores</h2>
+<ul>
+<li><strong>Homework and exams.</strong> Include the bonus points in the score. For example, 84 points and 12 bonus points are entered as 96. Late homework is entered after the 30% penalty.</li>
+<li><strong>Attendance.</strong> Enter the percentage of classes attended. An excused absence counts as attended.</li>
+<li><strong>Participation bonus.</strong> Enter the points out of 100. They come from homework submitted in full and on time (25), exams taken as scheduled (15), attendance record (30), class participation (20) and course evaluation (10).</li>
+</ul>
+<h2>What the total means</h2>
+<ul>
+<li>Each score is multiplied by its weight and the results are added. The total stays low early in the semester because the work that is not graded yet counts as 0.</li>
+<li>The total can be higher than 100 because of the bonus points.</li>
+<li>The grade reduction for three or more unexcused absences is not included.</li>
+<li>Your scores stay on this page. They are not saved or sent anywhere. The official grade is the one given by the instructor.</li>
+</ul>
+</section>
+</main>
+<script>
+// Weights are percent of the final grade for a score of 100. Change them here if the syllabus changes.
+const ITEMS = [
+  {name: 'Homework 1', weight: 5, max: 120},
+  {name: 'Homework 2', weight: 5, max: 120},
+  {name: 'Homework 3', weight: 5, max: 120},
+  {name: 'Homework 4', weight: 5, max: 120},
+  {name: 'Homework 5', weight: 5, max: 120},
+  {name: 'Exam 1', weight: 20, max: 110},
+  {name: 'Exam 2', weight: 20, max: 110},
+  {name: 'Final exam', weight: 30, max: 120},
+  {name: 'Attendance (%)', weight: 5, max: 100},
+  {name: 'Participation bonus', weight: 5, max: 100, bonus: true}
+];
+const $ = id => document.getElementById(id);
+const fmt = x => (Math.round((x + 1e-9) * 100) / 100).toFixed(2);
+
+$('rows').innerHTML = ITEMS.map((t, i) => `<tr>
+<th scope="row"><label for="s${i}">${t.name}<span class="max">0 to ${t.max}</span></label><span class="err" id="e${i}" role="alert"></span></th>
+<td>${t.bonus ? '+' : ''}${t.weight}%</td>
+<td><input id="s${i}" type="text" inputmode="decimal" placeholder="0" aria-describedby="e${i}"></td>
+<td id="c${i}">0.00</td></tr>`).join('');
+
+function compute() {
+  let total = 0;
+  ITEMS.forEach((t, i) => {
+    const text = $('s' + i).value.trim();
+    const value = /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+    const ok = text === '' || value <= t.max;
+    const part = ok && text !== '' ? value * t.weight / 100 : 0;
+    const msg = ok ? '' : `Enter a number from 0 to ${t.max}. Counted as 0 for now.`;
+    if ($('e' + i).textContent !== msg) $('e' + i).textContent = msg;
+    $('s' + i).setAttribute('aria-invalid', String(!ok));
+    $('c' + i).textContent = fmt(part);
+    total += part;
+  });
+  $('total').textContent = fmt(total);
+}
+$('f').addEventListener('input', compute);
+$('f').addEventListener('reset', () => setTimeout(compute));
+$('f').addEventListener('submit', e => e.preventDefault());
+compute();
+</script>
+</body>
+</html>

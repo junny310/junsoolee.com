@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMCH 367 Fall 2027 Grade Calculator</title>
+<style>
+:root{--garnet:#73000a;--ink:#1d1d1f;--soft:#5a5a60;--line:#c9c6c2;--bad:#a30014}
+*{box-sizing:border-box}
+body{margin:0;background:#f6f4f1;color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.6rem;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 8px}
+.total{position:sticky;top:0;z-index:2;background:var(--garnet);color:#fff;padding:12px 16px;margin:16px 0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+.total h2{font-size:1rem;margin:0;font-weight:400}
+.total output{font-size:2.2rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+fieldset{border:0;border-top:2px solid var(--garnet);margin:0 0 20px;padding:0;min-width:0;background:#fff}
+legend{float:left;width:100%;padding:10px 12px 2px;font-weight:700}
+.note{clear:both;padding:0 12px 6px;margin:0;color:var(--soft);font-size:.9rem}
+.row{clear:both;display:grid;grid-template-columns:1fr 7.5rem 7rem;gap:2px 12px;align-items:center;padding:7px 12px;border-top:1px solid #e6e3df}
+.row small{color:var(--soft);display:block;font-size:.85rem}
+input{width:100%;font:inherit;padding:8px;border:1px solid #77747a;border-radius:4px;text-align:right;background:#fff;color:inherit}
+input:focus-visible,button:focus-visible{outline:3px solid #1a6fb5;outline-offset:2px}
+input[aria-invalid=true]{border:2px solid var(--bad)}
+.pts{text-align:right;font-variant-numeric:tabular-nums}
+.err{grid-column:1/-1;color:var(--bad);font-size:.9rem;text-align:right}
+.err:empty{display:none}
+button{font:inherit;padding:10px 18px;border:1px solid var(--garnet);background:#fff;color:var(--garnet);border-radius:4px;cursor:pointer}
+@media(max-width:480px){.row{grid-template-columns:1fr 5.6rem 4.6rem;gap:2px 8px}.total output{font-size:1.8rem}}
+@media print{.total{position:static}button{display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>EMCH 367 Controls, Fall 2027<br>Grade Calculator</h1>
+<p>Enter your scores as they are posted on Blackboard. An empty field counts as 0, so the total is low until all scores are in.</p>
+<p>Your scores stay on this page. They are not saved or sent, and they are cleared when you reload.</p>
+
+<section class="total" aria-labelledby="tl">
+<h2 id="tl">Current weighted total</h2>
+<output id="total" aria-live="polite">0.00</output>
+</section>
+
+<form id="f" autocomplete="off" novalidate></form>
+<noscript><p>This calculator needs JavaScript.</p></noscript>
+<button type="button" id="reset">Clear all scores</button>
+<p style="margin-top:20px;color:var(--soft)">The weights follow the Fall 2027 syllabus. With every bonus the largest total is 118. This page is an estimate. The attendance penalty for three or more unexcused absences is not included, and the grade recorded by the instructor is the official one.</p>
+</main>
+<script>
+// label, maximum score, weight in percent for a score of 100, hint
+var GROUPS = [
+  ["Homework", "5% each. Enter the score after any late penalty. Scores can go up to 125 with the bonus problem.",
+    [["Homework 1",125,5],["Homework 2",125,5],["Homework 3",125,5],["Homework 4",125,5]]],
+  ["Onramp", "1% each. The bonus Onramp adds up to 1%.",
+    [["Onramp 1",100,1],["Onramp 2",100,1],["Onramp 3",100,1],["Onramp 4",100,1],["Onramp 5",100,1],["Bonus Onramp",100,1]]],
+  ["PLC homework", "5% each.", [["PLC HW 1",100,5],["PLC HW 2",100,5]]],
+  ["Exams", "Exams 1 to 3 are 10% each and the final exam is 30%. The maximum scores include the bonus problems.",
+    [["Exam 1",120,10],["Exam 2",120,10],["Exam 3",120,10],["Final Exam",110,30]]],
+  ["Attendance and participation", "Attendance is 5%. The participation bonus adds up to 3%.",
+    [["Attendance rate (%)",100,5,"Classes attended or excused, divided by all classes"],["Participation bonus score",100,3,"Out of 100 points, see the syllabus"]]]
+];
+var form = document.getElementById("f"), out = document.getElementById("total"), items = [];
+function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+GROUPS.forEach(function(g){
+  var fs = el("fieldset"); fs.appendChild(el("legend", "", g[0])); fs.appendChild(el("p", "note", g[1]));
+  g[2].forEach(function(d){
+    var id = "s" + items.length, row = el("div","row"), lab = el("label","",d[0]), inp = el("input"), pts = el("span","pts","0.00"), err = el("span","err");
+    lab.htmlFor = id; lab.appendChild(el("small","",(d[3] ? d[3] + ". " : "") + "0 to " + d[1]));
+    inp.id = id; inp.type = "text"; inp.inputMode = "decimal"; inp.placeholder = "0"; err.id = id + "e"; inp.setAttribute("aria-describedby", err.id);
+    [lab, inp, pts, err].forEach(function(x){ row.appendChild(x); }); fs.appendChild(row);
+    items.push({name:d[0], max:d[1], w:d[2], inp:inp, pts:pts, err:err}); inp.addEventListener("input", update);
+  });
+  form.appendChild(fs);
+});
+function update(){
+  var sum = 0;
+  items.forEach(function(i){
+    var t = i.inp.value.trim(), ok = t === "" || /^(\d+\.?\d*|\.\d+)$/.test(t) && Number(t) <= i.max, p = ok ? Number(t) * i.w / 100 : 0;
+    i.inp.setAttribute("aria-invalid", ok ? "false" : "true");
+    i.err.textContent = ok ? "" : "Enter a number from 0 to " + i.max + ". This field counts as 0 for now.";
+    i.pts.textContent = p.toFixed(2); sum += p;
+  });
+  out.textContent = (Math.round(sum * 100 + 1e-7) / 100).toFixed(2);
+}
+form.addEventListener("submit", function(e){ e.preventDefault(); });
+document.getElementById("reset").addEventListener("click", function(){ items.forEach(function(i){ i.inp.value = ""; }); update(); items[0].inp.focus(); });
+update();
+</script>
+</body>
+</html>
