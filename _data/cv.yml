@@ -82,6 +82,10 @@ cv:
         start_date: 2016
         end_date: 2018
 
+    # Listed from _bibliography/papers.bib by _includes/cv/publications.liquid.
+    Publications:
+      - source: papers.bib
+
     Teaching:
       - bullet: "**Instructor, University of South Carolina** — AESP 420: Flight & Orbital Mechanics; AESP 466: Flight Dynamics & Control; EMCH 367: Controls; EMCH 792: Nonlinear Control; ENCP 101: Honors Introduction to Engineering (co-instructor)"
       - bullet: "**Teaching Assistant, Georgia Institute of Technology** — Dynamics and Control Laboratory (2018–2019)"

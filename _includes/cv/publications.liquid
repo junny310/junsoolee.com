@@ -1,0 +1,23 @@
+{%- comment -%}
+  Publications on the CV page. Overrides the al_folio_cv template so the list is
+  built from _bibliography/papers.bib, the same source as /publications/.
+  IFAC-PapersOnLine papers are conference papers, as in the CV PDF.
+{%- endcomment -%}
+<style>
+  .cv-pubs h4 { font-size: 1.05rem; font-weight: 500; margin: 1.1rem 0 0.4rem; }
+  .cv-pubs h4:first-of-type { margin-top: 0.25rem; }
+  .cv-pubs ol.bibliography { list-style: decimal; padding-left: 2.1rem; margin: 0; }
+  .cv-pubs ol.bibliography > li { margin: 0 0 0.55rem; padding-left: 0.25rem; font-weight: 300; line-height: 1.5; overflow-wrap: anywhere; }
+</style>
+<div class="cv-pubs">
+  <h4>Journal Articles</h4>
+  {% bibliography --query @article[journal!=IFAC-PapersOnLine] --group_by none --template cvbib %}
+  <h4>Conference Papers</h4>
+  {% bibliography --query @inproceedings||@article[journal=IFAC-PapersOnLine] --group_by none --template cvbib %}
+  <h4>Books and Book Chapters</h4>
+  {% bibliography --query @book||@incollection --group_by none --template cvbib %}
+  <h4>Ph.D. Dissertation</h4>
+  {% bibliography --query @phdthesis --group_by none --template cvbib %}
+  <h4>Datasets and Software</h4>
+  {% bibliography --query @misc --group_by none --template cvbib %}
+</div>

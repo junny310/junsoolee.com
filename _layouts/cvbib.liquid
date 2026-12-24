@@ -1,0 +1,11 @@
+---
+---
+{%- comment -%} One entry of the CV publication list: APA reference, own name in bold, DOI as a link. {%- endcomment -%}
+{%- assign doi = entry.doi | default: entry.DOI -%}
+{%- assign ref = reference | replace: 'Lee, J.', '<strong>Lee, J.</strong>' -%}
+{%- if doi -%}
+  {%- assign doi_url = 'https://doi.org/' | append: doi -%}
+  {%- capture doi_link -%}<a href="{{ doi_url }}">{{ doi_url }}</a>{%- endcapture -%}
+  {%- assign ref = ref | replace: doi_url, doi_link -%}
+{%- endif -%}
+{{ ref }}{% if entry.note == 'To appear' %} (to appear){% endif %}
