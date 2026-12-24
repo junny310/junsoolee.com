@@ -33,15 +33,23 @@ A group of robots must find something in a place none of them has seen. They kno
 
 {% include research_figure.liquid gif="tpso-search" alt="Animated simulation of a robot swarm exploring a square area with circular obstacles and then gathering near a star-shaped target." caption="Simulated search. Circles are agents labeled with their temperature, red discs are obstacles, and the star is the target. The green area has been explored. Agents roam while warm, and they cool and gather once the target is found. From the simulation video shown with our IMECE 2026 talk." width="500px" eager=true %}
 
-## Temperature as a shared signal
+## Key challenges
 
-In **thermodynamic particle swarm optimization (TPSO)**, each agent carries a temperature.
+The first challenge is the balance between **exploring and exploiting**. A team that gathers too early may settle on the wrong place, or leave much of the area unseen. A team that keeps spreading out may pass near the target without ever concentrating on it. The right balance changes during the mission, and no robot sees enough of the picture to decide it for everyone.
 
-- Close to the target, an agent **cools**. Close to an obstacle, it **heats up**.
-- Neighbors exchange heat over the communication network, so news of the target spreads without a leader.
-- Agents move toward the cold and away from the hot. Warm agents also take occasional long random jumps, known as Lévy flights, to reach new ground.
+The second is that information is local. There is no map, no central computer, and no leader. Each robot senses only what is close to it and communicates only with a few neighbors. News of a discovery has to travel through the network and change the behavior of robots that are far from the target.
 
-Heat flow comes with laws. Because the temperature exchange obeys discrete-time versions of the first and second laws of thermodynamics, entropy measures how the team shifts from exploring to agreeing.
+The third is that robots are not abstract particles. **Particle swarm optimization (PSO)** is a natural starting point, because each member updates its motion from its own experience and that of its neighbors. But PSO was designed to search mathematical spaces, where a particle can jump anywhere. Robots have speed limits, turn gradually, and must avoid collisions. PSO is also known to stall when all particles crowd together too soon, and its behavior is hard to analyze because its rules are largely heuristic.
+
+## Research idea
+
+Our approach, **thermodynamic particle swarm optimization (TPSO)**, gives each agent a temperature and lets that one number carry the information the team needs. Close to the target, an agent **cools**. Close to an obstacle, it **heats up**. Neighbors exchange heat over the communication network, so a discovery spreads through the team as a wave of cooling, without any agent having to announce where the target is.
+
+Temperature also drives the motion. Agents move toward colder neighbors and away from hot regions. Warm agents occasionally take long random jumps, known as Lévy flights, to reach new ground, and they settle down as they cool. Exploration therefore fades into exploitation on its own, at a pace set by what the team has found rather than by a fixed schedule.
+
+The analogy is more than a metaphor, because heat flow comes with laws. The exchange of temperature obeys discrete-time versions of the laws of thermodynamics, and this gives us a way to analyze the swarm. The change in entropy splits into two parts: one produced inside the network as neighbors even out their temperatures, and one that enters from the environment through the target and the obstacles. Entropy then becomes a measure of how the team shifts from exploring to agreeing. A full convergence proof for temperature and position together is still an open problem.
+
+## What the simulations show
 
 {% include research_figure.liquid img="tpso-trajectory.png" alt="Search trajectories of ten agents with the explored area shaded blue." caption="One search, start to finish. Open circles mark starts, filled circles mark final positions, blue shading marks the explored area, and gray lines are communication links (IMECE 2026)." width="460px" %}
 

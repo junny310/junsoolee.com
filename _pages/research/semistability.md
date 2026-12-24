@@ -37,15 +37,21 @@ Push a pendulum and it returns to the same place. Now think of a group of robots
 
 {% include research_figure.liquid gif="semistability" alt="Left: trajectories in a plane move to different points on a line of equilibria. Right: six agents converge to one value for each of two starts." caption="Left: two agents averaging their states. Every point on the black line is an equilibrium, and each start (orange dot) lands on its own. Right: six networked agents reach agreement from two different starts, at two different values." eager=true %}
 
-## Why the usual definition falls short
+## Key challenges
 
-Asymptotic stability asks for a single equilibrium that attracts all nearby motion. When equilibria form a continuum, every one of them has other equilibria arbitrarily close by that never move toward it, so no equilibrium can be asymptotically stable. **Semistability** is the right replacement: every trajectory converges, and its limit is a stable equilibrium that may depend on the initial condition.
+The standard notion of stability does not fit these systems. Asymptotic stability asks for an equilibrium that attracts all nearby motion. When equilibria form a continuum, every one of them has other equilibria arbitrarily close by, and those never move toward it. So no equilibrium in the continuum can be asymptotically stable, however well the system behaves.
 
-## What we study
+Treating the whole set of equilibria as the target does not solve the problem either. A trajectory can get closer and closer to the set while still drifting along it, never settling at any single point. For a robot team, that would mean the members agree with each other at every moment while the agreed meeting point keeps moving. Convergence alone is not enough either: if the agreed state is not stable, a small disturbance can push the team far away from it.
 
-- **Lyapunov tests** that certify semistability without knowing in advance where the system will settle.
-- **Speed**: conditions under which the system reaches its equilibrium in finite time, or within a fixed time for every start.
-- **Consensus protocols** for networks of agents, where semistability is what guarantees agreement.
+Digital networks add another difficulty. Agents exchange information at discrete instants, so the theory must be built for systems that move in steps. The time needed to settle can jump abruptly as the starting point changes, which limits how smooth a certificate of finite-time convergence can be.
+
+## Research idea
+
+We build the theory on **semistability**: every trajectory converges, and its limit is a stable equilibrium that may depend on the initial condition. For discrete-time systems, we develop Lyapunov theorems that certify this property. They track an energy-like function that decreases along the motion, and relate that decrease to the distance from the set of equilibria. The test therefore works without knowing in advance where the system will settle. We also prove converse results, which show that a semistable system must have such a function.
+
+The same approach can certify speed. Stronger conditions on the decrease guarantee that the system arrives in finite time, or within a time bound that holds for every start. Where exact arrival is too much to ask of a distributed protocol, the rate of convergence tells us when the state enters a chosen neighborhood of the equilibria.
+
+To turn analysis into design, we borrow from **thermodynamics**. Heat flows from hot to cold until temperatures are equal, and nobody has to coordinate it. We design consensus protocols in which agents exchange information in the same way. Agreement then plays the role of thermal equilibrium, entropy is largest when all agents agree, and semistability guarantees that the agreement is both reached and robust to small disturbances.
 
 Noise adds another twist, covered in [stochastic stability](/research/stochastic-stability/). A geometric way to prove the same kind of convergence is covered in [nontangency and arc-length tests](/research/nontangency/).
 

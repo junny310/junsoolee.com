@@ -57,15 +57,20 @@ Sensors are noisy, wireless links drop packets, and wind does not repeat itself.
 
 {% include research_figure.liquid gif="stochastic-consensus" alt="Left: three runs of a five-agent network from the same start converge to three different values. Right: histogram of the consensus value over forty runs." caption="Five agents average their states over noisy links whose noise shrinks as the agents agree. All three colors start from the same states. Every run reaches agreement, but the agreed value is itself random; the histogram collects 40 runs." eager=true %}
 
-## What the animation shows
+## Key challenges
 
-Each run settles, so in that sense the network works. Yet the place where it settles changes from run to run. A useful theory has to describe both facts: convergence that holds with high probability, and a limit that is a random variable rather than a fixed point.
+With randomness, a guarantee about *the* trajectory no longer makes sense, because there are infinitely many possible ones. An energy-like function that decreases at every step is also too much to demand: an unlucky disturbance can raise the energy for a while even in a well-designed system. The theory has to say what happens on average and with what probability, and still rule out rare runs that go badly wrong.
 
-## What we study
+Networks make this harder. In the animation, every run reaches agreement, yet the agreed value changes from run to run. The limit is itself a random variable, spread over a continuum of possible equilibria. A useful theory must describe both facts at once: convergence that holds with probability one, and a resting place that chance decides.
 
-- **Lyapunov theorems for stochastic systems**, which replace *the energy decreases at every step* with *the energy decreases on average*.
-- **Stochastic semistability**, for networks that reach agreement despite random communication noise.
-- **Finite- and fixed-time results**, which bound the expected time to arrive.
-- **Ultimate boundedness**, for disturbances that never vanish. The state cannot settle, but it can be kept in a known region.
+Time and persistent noise raise two further questions. The moment of arrival is random, so a deadline has to be stated in terms of an expected settling time. And if the disturbance never dies out, the state cannot settle at all. The question then becomes how close to the target it stays, and how soon it gets there.
+
+## Research idea
+
+We extend Lyapunov's method to discrete-time stochastic systems by replacing *the energy decreases at every step* with *the energy decreases on average, given what has happened so far*. This turns the energy into a process known as a supermartingale, whose long-run behavior is well understood in probability theory. From it we obtain verifiable conditions for stability and for **stochastic semistability**, the property that lets a network agree despite random communication noise.
+
+The shape of the average decrease then determines the speed. When the energy drops fast enough even near zero, the system arrives in **finite time**, with a bound on the expected settling time. Adding a strong decrease far from zero gives **fixed-time** results, in which that bound no longer depends on the starting point. We also connect these conditions to the stochastic Bellman equation of optimal control, so that one function certifies both timely arrival and optimal performance.
+
+For noise that never vanishes, we study **ultimate boundedness**. Instead of asking the state to reach a point, we ask it to enter a known region around that point, and we bound the average time this takes. This is often the realistic promise for a physical system, whose sensors and actuators are never perfectly quiet.
 
 {% include research_papers.liquid %}

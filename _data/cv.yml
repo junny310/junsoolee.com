@@ -146,5 +146,5 @@ cv:
       - bullet: "Multiagent systems, network consensus, and networked control"
       - bullet: "Swarm robotics and swarm intelligence"
       - bullet: "Robust control"
-      - bullet: "Aerial robotics — tethered multirotor UAVs (MUAVs)"
-      - bullet: "Autonomous systems and UAVs — long-term missions, motion planning, reinforcement learning, and swarm optimization"
+      - bullet: "Long-term autonomous systems — mission planning and decision-making as batteries age and surroundings change"
+      - bullet: "Aerial robotics — tethered and retractable-tether multirotor UAVs, cranes, and learning-based motion planning"

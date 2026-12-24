@@ -14,12 +14,12 @@ The Dynamics and Control Lab develops the mathematical foundations of dynamical 
 {% for area in site.data.research.areas %}
 <h2 id="{{ area.id }}">{{ area.title }}</h2>
 <p>{{ area.text }}</p>
-<div class="research-grid">
-{% for p in site.data.research.projects %}{% if p.area == area.id %}
-  <a class="research-card" id="{{ p.anchor }}" href="{{ '/research/' | append: p.slug | append: '/' | relative_url }}">
-    <img src="{{ '/assets/img/research/' | append: p.image | relative_url }}" alt="" loading="lazy">
-    <div class="body"><h3>{{ p.title }}</h3><p>{{ p.summary }}</p></div>
-  </a>
-{% endif %}{% endfor %}
-</div>
+{% if area.groups %}{% for group in area.groups %}
+<h3 class="research-group" id="{{ group.id }}">{{ group.title }}</h3>
+{% assign cards = site.data.research.projects | where: "area", area.id | where: "group", group.id %}
+{% include research_cards.liquid cards=cards tag="h4" %}
+{% endfor %}{% else %}
+{% assign cards = site.data.research.projects | where: "area", area.id %}
+{% include research_cards.liquid cards=cards tag="h3" %}
+{% endif %}
 {% endfor %}

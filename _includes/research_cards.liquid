@@ -1,0 +1,8 @@
+<div class="research-grid">
+{% for p in include.cards %}
+  <a class="research-card" id="{{ p.anchor }}" href="{{ '/research/' | append: p.slug | append: '/' | relative_url }}">
+    <img src="{{ '/assets/img/research/' | append: p.image | relative_url }}" alt="" loading="lazy">
+    <div class="body"><{{ include.tag }}>{{ p.title }}</{{ include.tag }}><p>{{ p.summary }}</p></div>
+  </a>
+{% endfor %}
+</div>

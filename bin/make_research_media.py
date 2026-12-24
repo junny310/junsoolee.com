@@ -341,8 +341,36 @@ def planning():
     return render("motion-planning", fig, up, len(H))
 
 
+def crane():
+    """Concept animation: trolley-pendulum with a plain and a zero-vibration-shaped trapezoidal velocity command."""
+    g, L, X, DT, TE = 9.81, 4.0, 8.0, 0.005, 13.0
+    half = np.pi * np.sqrt(L / g); am, ramp = 1.6, 1.0; vm = am * ramp; T = X / vm; ts = np.arange(0, TE, DT)
+    acc = lambda t: am * ((0 <= t) & (t < ramp)) - am * ((T <= t) & (t < T + ramp))
+    runs = []
+    for A in (acc(ts), 0.5 * acc(ts) + 0.5 * acc(ts - half)):
+        x = v = th = om = 0.0; H = []
+        for a in A:
+            H.append((x, th)); v += a * DT; x += v * DT
+            om += (-g * np.sin(th) - a * np.cos(th)) / L * DT; th += om * DT
+        runs.append(np.array(H))
+    fig, ax = plt.subplots(2, 2, figsize=(7.8, 4.6), dpi=100, layout="constrained", gridspec_kw={"width_ratios": [1.5, 1]})
+    mx = 1.1 * np.degrees(max(abs(H[:, 1]).max() for H in runs)); art = []
+    for (a, b), H, name, c in zip(ax, runs, ("Plain move", "Shaped move"), (VE, BL)):
+        a.set(xlim=(-1.8, 10.2), ylim=(-5, 0.8), aspect="equal", xticks=[], yticks=[], title=name); [s.set_visible(False) for s in a.spines.values()]
+        a.plot([-1.6, 10], [0.22, 0.22], color=GY, lw=3); a.axvline(X, ymax=0.9, color=GR, ls=":", lw=1.5); a.text(X + 0.15, -4.8, "target", color=GR, fontsize=10)
+        b.set(xlim=(0, TE), ylim=(-mx, mx), ylabel="swing (deg)"); b.axhline(0, color="k", lw=0.7)
+        art.append((a.plot([], [], color="k", lw=1.3)[0], a.plot([], [], "s", color="k", ms=11)[0], a.plot([], [], "s", color=c, ms=16)[0], b.plot([], [], color=c, lw=1.8)[0]))
+    ax[1, 1].set_xlabel("time (s)"); N = 96
+    def up(k):
+        m = int((k + 1) / N * (len(ts) - 1))
+        for H, (r, t_, p, s) in zip(runs, art):
+            x, th = H[m]; px, pz = x + L * np.sin(th), -L * np.cos(th)
+            r.set_data([x, px], [0, pz]); t_.set_data([x], [0]); p.set_data([px], [pz]); s.set_data(ts[:m:5], np.degrees(H[:m:5, 1]))
+    return render("crane-sway", fig, up, N, ms=100)
+
+
 ALL = dict(semistability=semistability, stochastic=stochastic, finitetime=finitetime, discretization=discretization, nontangency=nontangency,
-           tether=tether, slack=slack, odmr=odmr, grid=grid, planning=planning)
+           tether=tether, slack=slack, odmr=odmr, grid=grid, planning=planning, crane=crane)
 
 if __name__ == "__main__":
     names = sys.argv[1:] or [n for n in ALL if n != "grid" or "GIC_CODE" in os.environ]

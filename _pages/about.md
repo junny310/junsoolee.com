@@ -42,7 +42,7 @@ My work spans the theory and application of nonlinear and stochastic dynamical s
 - **Multiagent systems, network consensus, and networked control**
 - **Swarm robotics and swarm intelligence**
 - **Robust control**
-- **Aerial robotics** — tethered multirotor UAVs (MUAVs)
-- **Autonomous systems and UAVs** — long-term missions, motion planning, reinforcement learning, and swarm optimization
+- **Long-term autonomous systems** — mission planning and decision-making as batteries age and surroundings change
+- **Aerial robotics** — tethered and retractable-tether multirotor UAVs, cranes, and learning-based motion planning
 
 I am always glad to hear from prospective students and collaborators interested in dynamics and control — please reach out by [email](mailto:junsoo.lee@sc.edu).

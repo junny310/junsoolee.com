@@ -29,14 +29,24 @@ A controller designed on paper acts at every instant. A real one wakes up, reads
 
 {% include research_figure.liquid gif="discretization" alt="Two discretizations of the same controller look alike at large scale, but near zero the forward Euler version keeps oscillating while the exact version stays at zero." caption="One predefined-time controller, two ways of running it with the same sample time. From afar they look the same. Close to zero, forward Euler jumps back and forth forever, while the exact discretization lands on zero and stays there." eager=true %}
 
-## What goes wrong
+## Key challenges
 
-The simplest recipe, forward Euler, holds the current command for a full step. Near the target that step overshoots, the next command pushes back, and the state **chatters** instead of settling. Far from the target, an aggressive law can overshoot so badly that the state diverges.
+The simplest recipe, forward Euler, computes a command from the current state and holds it for a full step. Near the target, that step overshoots. The next command pushes back, overshoots again, and the state **chatters** around the target instead of settling. In hardware, such rapid switching wears out actuators and wastes effort.
 
-## Three remedies
+Far from the target, the opposite problem appears. Fixed-time controllers push very hard on large errors, which is how they meet one deadline for every start. Held for a whole sample, that push can throw the state farther away than it began, and the motion diverges. A controller that is provably fast in continuous time can therefore be unstable on a computer, even with a reasonable sample time.
 
-- **Exact discretization** solves the controller's equation over one sample in closed form, so the computed states lie on the true trajectory at every sample.
-- **Implicit discretization** chooses each command from where the state *will be*. This removes chattering and keeps a uniform settling bound, although convergence to exactly zero becomes exponentially fast rather than finite.
-- **Consistent discretization** first transforms the state, then discretizes, so that finite-time convergence is preserved.
+The usual cure for chattering has a cost as well. Implicit methods choose the command from where the state *will be* rather than where it is, which removes the chattering. For controllers whose gain fades to zero at the target, however, each step then only shrinks the remaining error by a fraction. The state never lands exactly, and the property that motivated the design is lost.
+
+## Research idea
+
+Our approach is to treat discretization as part of the control design, and to ask which guarantee each method keeps. For a class of exponential predefined-time controllers, we work out exactly when forward Euler fails: the boundaries between settling, chattering, and diverging follow from the two branches of a classical function, the Lambert W function. This tells a designer which combinations of sample time and starting point are unsafe.
+
+We then study three remedies:
+
+- **Exact discretization** solves the controller's equation over one sample in closed form. For the scalar closed loop we study, the computed states lie on the true trajectory at every sample and reach zero within a number of steps that does not depend on the start.
+- **Implicit discretization** removes chattering and spreads the control effort over several steps. Convergence to exactly zero becomes exponentially fast rather than finite, but the settling bound remains the same for every start.
+- **Consistent discretization** first transforms the state into coordinates in which the motion is simple, and discretizes there. Finite-time convergence is preserved, and the resulting controller can also be shown to be optimal for a suitable cost.
+
+Real actuators have limits and real systems have disturbances, so we also analyze both. With bounded input, no controller can meet one deadline for every start, because a distant state simply takes longer to bring in. We bound how long it takes instead. Under bounded disturbances, we characterize how close to the target the state remains. Spacecraft examples show what these results mean for a physical system.
 
 {% include research_papers.liquid %}
