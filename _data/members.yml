@@ -89,7 +89,7 @@
   group: Alumni
   image: /assets/img/members/evan-sill.jpg
   degree: B.S. in Mechanical Engineering
-  bio: Worked on thermodynamic particle swarm optimization for swarm search in dynamic environments.
+  bio: Worked on thermodynamic particle swarm optimization for multi-agent target search in unknown obstacle environments.
   topic: Thermodynamic swarm optimization.
 
 - name: Hanna Lutz

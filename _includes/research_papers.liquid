@@ -1,0 +1,20 @@
+{% if page.papers and page.papers.size > 0 %}
+<h2 id="related-papers">Related papers</h2>
+<ul class="research-papers">
+{% for p in page.papers %}
+  <li>
+    <a href="{{ '/publications/' | relative_url }}#{{ p.key }}">{{ p.title }}</a><br>
+    <span class="venue">{{ p.venue }}</span>
+    <p>{{ p.note }}</p>
+  </li>
+{% endfor %}
+</ul>
+{% endif %}
+{% assign projects = site.data.research.projects %}
+{% for q in projects %}{% if q.slug == page.project %}{% assign here = forloop.index0 %}{% endif %}{% endfor %}
+{% assign prev_i = here | minus: 1 %}{% assign next_i = here | plus: 1 %}
+<nav class="research-nav" aria-label="Research projects">
+  {% if prev_i >= 0 %}<a href="{{ '/research/' | append: projects[prev_i].slug | append: '/' | relative_url }}">&larr; {{ projects[prev_i].title }}</a>{% endif %}
+  <a href="{{ '/research/' | relative_url }}">All projects</a>
+  {% if next_i < projects.size %}<a href="{{ '/research/' | append: projects[next_i].slug | append: '/' | relative_url }}">{{ projects[next_i].title }} &rarr;</a>{% endif %}
+</nav>

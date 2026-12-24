@@ -18,8 +18,8 @@ cv:
   address:
     street: 300 Main Street, Room A132
     city: Columbia
-    region: South Carolina
-    postalCode: SC 29208
+    region: SC
+    postalCode: "29208"
     countryCode: US
 
   sections:
@@ -83,7 +83,7 @@ cv:
         end_date: 2018
 
     Teaching:
-      - bullet: "**Instructor, University of South Carolina** — AESP 420: Flight & Orbital Mechanics; AESP 466: Flight Dynamics & Control; EMCH 367: Controls; EMCH 792: Nonlinear Control"
+      - bullet: "**Instructor, University of South Carolina** — AESP 420: Flight & Orbital Mechanics; AESP 466: Flight Dynamics & Control; EMCH 367: Controls; EMCH 792: Nonlinear Control; ENCP 101: Honors Introduction to Engineering (co-instructor)"
       - bullet: "**Teaching Assistant, Georgia Institute of Technology** — Dynamics and Control Laboratory (2018–2019)"
       - bullet: "**Teaching Assistant, Seoul National University** — Theory of Flight Vehicle Guidance and Control (2017)"
 

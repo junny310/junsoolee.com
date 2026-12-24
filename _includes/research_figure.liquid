@@ -1,0 +1,17 @@
+{% comment %}
+  Figure for a research page. Animated: gif="name" uses name.gif, and name-still.png for reduced motion.
+  Static: img="file.png". Optional: alt, caption, width (CSS), eager=true for the first figure.
+{% endcomment %}
+<figure class="research-fig">
+  {% if include.gif %}
+    {% assign fig_still = include.gif | prepend: '/assets/img/research/' | append: '-still.png' | relative_url %}
+    {% assign fig_gif = include.gif | prepend: '/assets/img/research/' | append: '.gif' | relative_url %}
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="{{ fig_still }}">
+      <img src="{{ fig_gif }}" alt="{{ include.alt }}" {% if include.width %}style="width: {{ include.width }}"{% endif %} {% unless include.eager %}loading="lazy"{% endunless %}>
+    </picture>
+  {% else %}
+    <img src="{{ include.img | prepend: '/assets/img/research/' | relative_url }}" alt="{{ include.alt }}" {% if include.width %}style="width: {{ include.width }}"{% endif %} {% unless include.eager %}loading="lazy"{% endunless %} data-zoomable>
+  {% endif %}
+  <figcaption>{{ include.caption }}</figcaption>
+</figure>

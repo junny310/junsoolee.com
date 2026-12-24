@@ -15,6 +15,7 @@ nav_order: 7
   /* Keep every conference table's columns identical regardless of content */
   .conf-table { table-layout: fixed; width: 100%; min-width: 34rem; }
   .conf-table th, .conf-table td { overflow-wrap: break-word; word-break: normal; }
+  @media (max-width: 600px) { .conf-table { min-width: 0; font-size: 0.78rem; } .conf-table th, .conf-table td { padding-left: 0.15rem; padding-right: 0.25rem; } }
 </style>
 
 {% for yg in year_groups %}

@@ -1,0 +1,28 @@
+# Project list for /research/. Each project's page is _pages/research/<slug>.md.
+# `anchor` keeps old links such as /research/#semistability-analysis working.
+areas:
+  - id: control-theory
+    title: Control Theory
+    text: When does a system settle, where does it settle, and how long does it take?
+  - id: autonomy
+    title: Autonomous Systems
+    text: Algorithms that let robots search, plan, and keep working for a long time.
+  - id: hardware
+    title: Aerial Platforms
+    text: Flying systems whose mechanics call for new models and new control.
+  - id: quantum-sensing
+    title: Quantum Sensing
+    text: Magnetic-field sensing with diamond, and what it can do for the power grid.
+projects:
+  - {slug: semistability, anchor: semistability-analysis, area: control-theory, image: semistability-still.png, title: Semistability and Consensus, summary: "Stability for systems that can come to rest at many different places, such as a network reaching agreement."}
+  - {slug: stochastic-stability, anchor: stochastic-stability, area: control-theory, image: stochastic-consensus-still.png, title: Stochastic Stability, summary: "Guarantees that survive random noise, for a single system or a whole network."}
+  - {slug: finite-fixed-time, anchor: finite--and-fixed-time-stability, area: control-theory, image: finite-fixed-time-still.png, title: Finite- and Fixed-Time Stability, summary: "Controllers that finish by a deadline rather than merely getting closer."}
+  - {slug: digital-implementation, anchor: digital-implementation, area: control-theory, image: discretization-still.png, title: Digital Implementation of Fast Controllers, summary: "Keeping convergence guarantees when a controller runs on a computer in discrete steps."}
+  - {slug: nontangency, anchor: nontangency-analysis, area: control-theory, image: nontangency-arclength-still.png, title: Nontangency and Arc-Length Tests, summary: "Proving convergence from the geometry of the path a system takes."}
+  - {slug: swarm-search, anchor: thermodynamic-particle-swarm-optimization, area: autonomy, image: tpso-search-still.png, title: Thermodynamic Swarm Search, summary: "Robot teams that explore and home in on a target by exchanging heat."}
+  - {slug: long-term-autonomy, anchor: long-term-autonomous-missions, area: autonomy, image: battery-mission-still.png, title: Long-Term Autonomy, summary: "Year-long missions planned around changing surroundings and an aging battery."}
+  - {slug: motion-planning, anchor: learning-based-motion-planning, area: autonomy, image: motion-planning-still.png, title: Learning-Based Motion Planning, summary: "Quadrotors that learn to avoid obstacles they have never seen."}
+  - {slug: tethered-uav, anchor: tether-modeling, area: hardware, image: tether-reelout-still.png, title: Tethered and Retractable-Tether UAVs, summary: "Modeling and controlling a multirotor whose cable changes length, sags, and snaps tight."}
+  - {slug: uav-launcher, anchor: human-mountable-fixed-wing-uav-launcher, area: hardware, image: launcher-testbed.png, title: Human-Mountable UAV Launcher, summary: "A wearable flywheel launcher for fixed-wing aircraft, with no runway needed."}
+  - {slug: nv-magnetometry, anchor: nv-diamond-quantum-magnetometry, area: quantum-sensing, image: nv-odmr-still.png, title: NV-Diamond Magnetometry, summary: "Reading the strength and direction of a magnetic field from the glow of a diamond."}
+  - {slug: grid-resilience, anchor: geomagnetically-induced-currents--grid-resilience, area: quantum-sensing, image: grid-gic-still.png, title: Grid Resilience to Geomagnetic Storms, summary: "From a magnetic-field reading to the currents a solar storm drives through the grid."}

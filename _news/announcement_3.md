@@ -5,4 +5,4 @@ inline: true
 related_posts: false
 ---
 
-Our paper *Fixed time stability of discrete-time stochastic dynamical systems* appeared in **Automatica**. <!-- TODO (Junsoo): add or edit news items as needed. -->
+Our paper *Fixed time stability of discrete-time stochastic dynamical systems* appeared in **Automatica**.

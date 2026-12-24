@@ -21,7 +21,7 @@ Earlier, I served as a teaching assistant for the *Dynamics and Control Laborato
 
 ## Course Materials
 
-Files for the courses I am currently teaching:
+Files for my recent courses:
 
 - [**EMCH 367 — Controls**, Fall 2026]({{ '/teaching/emch367-fall-2026/' | relative_url }})
 - [**AESP 420 — Flight & Orbital Mechanics**, Fall 2026]({{ '/teaching/aesp420-fall-2026/' | relative_url }})
