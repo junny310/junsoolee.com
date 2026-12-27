@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The Bode plot of a car suspension</title>
+<style>:root{--ground:#EEF1F5;--panel:#fff;--ink:#16202C;--ink2:#4A5566;--line:#D5DBE3;--grid:rgba(40,52,70,.12);--accent:#73000A;--on:#fff;--c1:#73000A;--c2:#1F5FA0;--c3:#B25E00;--c4:#1E7A5A;--c5:#6B6B68;--good:#1E7A46;--bad:#B3261E;--sky:#E3EDF6;--land:#C9D3BF;--far:#CBD8E3;--road:#59616C;--mark:#F4F1E4;--glass:#CFE3F2;--tire:#23282F;--rim:#C5CBD3;--metal:#98A3B0}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--ground:#0D1219;--panel:#141B24;--ink:#E5EAF1;--ink2:#A2AEBD;--line:#27313D;--grid:rgba(200,215,235,.10);--accent:#F09AA2;--on:#0D1219;--c1:#F09AA2;--c2:#6DB4F2;--c3:#F0A848;--c4:#58C9A2;--c5:#A8AEB8;--good:#58C98A;--bad:#F5827B;--sky:#18222E;--land:#2C382E;--far:#223040;--road:#3B434E;--mark:#D9D5C4;--glass:#35506A;--tire:#07090C;--rim:#8B95A1;--metal:#667281}}
+*{box-sizing:border-box}body{background:var(--ground);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;margin:0}main{max-width:1240px;margin:0 auto;padding:18px 16px 28px}
+h1{font-size:25px;line-height:1.2;margin:0}p{margin:4px 0 12px;color:var(--ink2);max-width:100ch}.pre{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--c2);outline-offset:2px}.row{display:grid;grid-template-columns:290px 1fr;gap:14px}@media(max-width:850px){.row{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}label{display:block;margin-bottom:10px;font-size:14px}label output{float:right;font-variant-numeric:tabular-nums;font-weight:600}input[type=range]{width:100%;accent-color:var(--accent)}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}.plots h2{font-size:15px;margin:0 0 4px}canvas{width:100%;height:260px;display:block}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0}.out div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--ink2)}.out b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+#msg{font-weight:600;margin:0 0 4px}.good{color:var(--good)}.bad{color:var(--bad)}.leg{font-size:12.5px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:4px 14px}.leg svg{vertical-align:middle;margin-right:4px}.cv{position:relative}.cv i{position:absolute;pointer-events:none}.cv .l{top:8px;bottom:38px;width:0;border-left:1.5px solid var(--ink2)}.cv .p{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--c1);border:2px solid var(--panel)}
+#ctl{align-self:start}@media(min-width:851px){#ctl{position:sticky;top:12px}}.sc{margin-bottom:12px}.sc h2{font-size:15px;margin:0 0 6px}#scene{border-radius:8px;background:var(--sky)}#rd{margin:8px 0 0;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}#bar label{margin:0;font-size:14px}#bar .time{flex:1 1 220px;display:flex;gap:8px;align-items:center}#bar .time output{float:none;min-width:52px}#bar .time input{flex:1}select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px}select:focus-visible{outline:3px solid var(--c2);outline-offset:2px}</style></head><body><main><h1>The Bode plot of a car suspension</h1><p>One wheel of a car drives over regular waves. Change the damper and the speed. The tire stiffness is 200 kN/m.</p><div class="pre" role="group" aria-label="Presets"></div>
+<div class="row"><section class="card" id="ctl" aria-label="Inputs"></section><section><p id="msg" role="status"></p><div class="card sc"><h2>One wheel on the wavy road</h2><canvas id="scene" role="img"></canvas><p id="rd"></p><div id="bar"></div></div><div class="out"></div><div class="plots"></div></section></div></main>
+<script>
+const S=[["c", "Damper", 200, 5000, 50, 1500, 0, "N s/m"], ["v", "Speed", 1, 40, 0.1, 8.9, 1, "m/s"], ["l", "Wavelength of the road", 0.3, 10, 0.1, 0.7, 1, "m"], ["a", "Amplitude of the waves", 0.1, 5, 0.1, 1, 1, "cm"], ["ks", "Suspension spring", 10, 100, 1, 30, 0, "kN/m"], ["ms", "Body mass on the wheel", 200, 800, 10, 400, 0, "kg"], ["mu", "Wheel mass", 20, 100, 1, 40, 0, "kg"]],PRE=[["Good car", {}], ["Fast", {"v": 20}], ["Worn damper", {"c": 500}], ["Stiff damper", {"c": 3000}], ["Motor in the wheel", {"mu": 80, "v": 6.1}]];
+function compute(P){const ms=P.ms,mu=P.mu,ks=P.ks*1e3,kt=2e5,c=P.c,A=P.a/100,la=P.l,F=lsp(.1,Math.max(50,Math.ceil(1.3*P.v/P.l/10)*10),1500),V=lsp(.5,40,1200);
+ const g=f=>{const w=2*Math.PI*f,h=[ks,c*w],d=[ks-ms*w*w,c*w],q=[ks+kt-mu*w*w,c*w],m=cm(q,d),hh=cm(h,h),z=cd([kt*h[0],kt*h[1]],[m[0]-hh[0],m[1]-hh[1]]),u=cd(cm(z,d),h);return{z:cabs(z),t:kt*cabs([1-u[0],-u[1]]),a:w*w*cabs(z)}};
+ const fm=Math.max(50,Math.ceil(1.3*P.v/la/10)*10),G=F.map(g),W=V.map(v=>g(v/la)),n=g(P.v/la),W0=(ms+mu)*9.81,ok=A*n.t<W0,mx=x=>Math.max(...x);let k=0;W.forEach((q,i)=>{if(q.a>W[k].a&&V[i]<30)k=i});
+ return{msg:[ok,ok?'The tire keeps contact with the road.':'The tire leaves the road in each wave.'],out:[['f','Frequency of the waves',P.v/la,'Hz'],['ac','Body acceleration at this speed',A*n.a,'m/s²'],['tf','Change of the tire force',A*n.t/1000,'kN'],['w0','Weight on the wheel',W0/1000,'kN'],['pk','Peak of body over road',mx(G.map(q=>q.z)),''],['vw','Worst speed below 30 m/s',V[k],'m/s']],
+ plots:[{t:'From the road to the body',xl:'frequency (Hz)',yl:'magnitude (dB)',xr:[.1,fm],lx:1,series:[{x:F,y:G.map(q=>20*Math.log10(q.z)),n:'body over road',c:1,d:0},{x:[P.v/la],y:[20*Math.log10(n.z)],n:'your speed',c:2,dots:5}]},{t:'Change of the tire force',xl:'frequency (Hz)',yl:'force (kN)',xr:[.1,fm],lx:1,series:[{x:F,y:G.map(q=>A*q.t/1000),n:'change of the force',c:1,d:0},{x:[.1,fm],y:[W0/1000,W0/1000],n:'weight',c:5,d:2},{x:[P.v/la],y:[A*n.t/1000],n:'your speed',c:2,dots:5}]},{t:'What the driver feels',xl:'speed (m/s)',yl:'acceleration (m/s²)',xr:[0,40],series:[{x:V,y:W.map(q=>A*q.a),n:'body acceleration',c:1,d:0},{x:[P.v],y:[A*n.a],n:'your speed',c:2,dots:5}]}]}}
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function rng(seed){let s=seed;const u=()=>{s=(16807*s)%2147483647;return s/2147483647};return{u,n:()=>{const a=u(),b=u();return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*b)}}}
+function rk4(f,x,t,h){const n=x.length,a=f(t,x),y=(k,c)=>x.map((v,i)=>v+c*k[i]),b=f(t+h/2,y(a,h/2)),c=f(t+h/2,y(b,h/2)),d=f(t+h,y(c,h));return x.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))}
+const cv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),DS=[[],[7,4],[2,3],[9,3,2,3],[4,4]];
+function ticks(a,b,n=5){const r=(b-a)/n,e=Math.pow(10,Math.floor(Math.log10(r))),m=r/e,s=(m<1.5?1:m<3.5?2:m<7.5?5:10)*e,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<1e-9*s?0:+v.toPrecision(8));return o}
+function lticks(a,b){const o=[],m=Math.log10(b/a)>2.2?[1]:[1,2,5];for(let e=Math.floor(Math.log10(a));e<=Math.log10(b);e++)for(const k of m){const v=+(k*10**e).toPrecision(3);if(v>=a*.999&&v<=b*1.001)o.push(v)}return o}
+const cm=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cd=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]},ca=(a,b)=>[a[0]+b[0],a[1]+b[1]],cabs=a=>Math.hypot(a[0],a[1]),carg=a=>Math.atan2(a[1],a[0])*180/Math.PI;
+const pv=(p,w)=>p.reduce((s,c)=>[-s[1]*w+c,s[0]*w],[0,0]),fr=(n,d,w)=>cd(pv(n,w),pv(d,w)),db=x=>20*Math.log10(x),lsp=(a,b,n=500)=>Array.from({length:n+1},(_,i)=>a*(b/a)**(i/n));
+function unw(p){let o=0;return p.map((v,i)=>{if(i){const d=v+o-last_;if(d>180)o-=360*Math.round(d/360);else if(d<-180)o-=360*Math.round(d/360)}return last_=v+o})}let last_=0;
+// Routh criterion, true if all roots of the polynomial (highest power first) have a negative real part
+function routh(p){let a=p.filter((_,i)=>i%2===0),b=p.filter((_,i)=>i%2);if(!(p[0]>0))return false;for(let k=1;k<p.length;k++){if(!(b[0]>0))return false;const q=b[0],c=a.slice(1).map((v,i)=>v-a[0]/q*(b[i+1]||0));a=b;b=c}return true}
+const conv=(a,b)=>{const o=Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>o[i+j]+=x*y));return o};
+function bis(f,a,b){let s=f(a)>0;for(let i=0;i<70;i++){const c=(a+b)/2;(f(c)>0)===s?a=c:b=c}return(a+b)/2}
+function draw(c,p){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.scale(r,r);g.clearRect(0,0,w,h);
+ let xs=[],ys=[];for(const s of p.series){for(const v of s.x)if(isFinite(v))xs.push(v);for(const v of s.y)if(isFinite(v))ys.push(v)}
+ const mm=(a,pad)=>{let lo=1e300,hi=-1e300;for(const v of a){if(v<lo)lo=v;if(v>hi)hi=v}if(hi<=lo){hi=lo+1;lo-=1}const d=(hi-lo)*pad;return[lo-d,hi+d]};
+ const lg=p.lx?Math.log10:v=>v,[xA,xB]=p.xr||mm(xs,0),xa=lg(xA),xb=lg(xB),[ya,yb]=p.yr||mm(ys,.06),L=54,R=10,T=8,Bm=38,X=v=>L+(lg(v)-xa)/(xb-xa)*(w-L-R),Y=v=>h-Bm-(v-ya)/(yb-ya)*(h-T-Bm);
+ g.font='12px system-ui';g.lineWidth=1;g.strokeStyle=cv('--grid');g.fillStyle=cv('--ink2');g.textAlign='center';for(const v of p.tk?p.tk:p.lx?lticks(xA,xB):ticks(xa,xb)){g.beginPath();g.moveTo(X(v),T);g.lineTo(X(v),h-Bm);g.stroke();g.textAlign=X(v)>w-22?'right':'center';g.fillText(v,X(v)>w-22?w-2:X(v),h-Bm+15)}
+ g.textAlign='right';for(const v of ticks(ya,yb)){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-R,Y(v));g.stroke();g.fillText(v,L-6,Y(v)+4)}
+ g.textAlign='center';g.fillText(p.xl,(L+w-R)/2,h-6);g.save();g.translate(12,(h-Bm)/2);g.rotate(-Math.PI/2);g.fillText(p.yl,0,0);g.restore();
+ g.save();g.beginPath();g.rect(L,T,w-L-R,h-T-Bm);g.clip();p.series.forEach((s,i)=>{const k=s.c||i%5+1;g.strokeStyle=g.fillStyle=cv('--c'+k);g.lineWidth=2;g.setLineDash(DS[(s.d??i)%5]);if(s.dots){for(let j=0;j<s.x.length;j++){g.beginPath();g.arc(X(s.x[j]),Y(s.y[j]),s.dots,0,7);g.fill()}return}g.beginPath();let on=0;for(let j=0;j<s.x.length;j++){const u=s.x[j],v=s.y[j];if(!isFinite(v)){on=0;continue}on?g.lineTo(X(u),Y(v)):g.moveTo(X(u),Y(v));on=1}g.stroke()});g.restore();return{X,Y,t:T,b:h-Bm}}
+const SCENE={title:'One wheel on the wavy road',h:400,speeds:[.5,1,2],speed:1,
+ prep(P){const f=P.v/P.l,w=TAU*f,kt=2e5,ks=P.ks*1e3,h=[ks,P.c*w],d=[ks-P.ms*w*w,P.c*w],q=[ks+kt-P.mu*w*w,P.c*w],m=cm(q,d),hh=cm(h,h),z=cd([kt*h[0],kt*h[1]],[m[0]-hh[0],m[1]-hh[1]]),u=cd(cm(z,d),h),W0=(P.ms+P.mu)*9.81,A=P.a/100;
+  return{f,z,u,W0,A,kt,fv:Math.min(f,.7),Z:cabs(z),U:cabs(u),dF:kt*A*cabs([1-u[0],-u[1]])}},
+ s(z,p){return cabs(z)*Math.sin(p+Math.atan2(z[1],z[0]))},
+ draw(g,w,h,T,P,D){const p=TAU*D.fv*T,sink=D.W0/D.kt*100,k=Math.min(13,30/(P.a*Math.max(1,D.Z,D.U)),32/(sink+D.dF/D.kt*100))*P.a,wide=w>560,cx=wide?w*.3:w*.5,yr=h-52,R=42,pm=130,r=Math.sin(p)*k,u=this.s(D.u,p)*k,z=this.s(D.z,p)*k,F=D.W0+D.kt*D.A*(Math.sin(p)-this.s(D.u,p)),air=F<0;
+  const e=[];for(let x=0;x<=w+4;x+=4)e.push([x,yr-k*Math.sin(p+TAU*(x-cx)/pm/P.l)]);
+  const yw=yr-R-u+sink*k/P.a,yb=yw-134-(z-u),yt=yw-R-6,bw=wide?Math.min(300,w*.5):w*.8;
+  // body with driver
+  const bx=cx-bw/2;g.save();g.globalAlpha=.95;rr(g,bx,yb-62,bw,62,18);g.fillStyle=K.c1;g.fill();g.restore();poly(g,[[bx+bw*.16,yb-58],[bx+bw*.27,yb-108],[bx+bw*.66,yb-108],[bx+bw*.82,yb-58]],K.glass,K.c1,6);disc(g,cx-6,yb-84,11,K.ink);rr(g,cx-18,yb-72,24,24,7);g.fillStyle=K.ink;g.fill();
+  txt(g,fmt(P.ms,0)+' kg',cx,yb-22,K.panel,'center','600 14px');
+  // spring and damper
+  seg(g,cx-36,yt,cx+36,yt,K.metal,6);coil(g,cx-24,yb,yt,11,8,K.c2,3);seg(g,cx+24,yt,cx+24,yt-42,K.metal,15);seg(g,cx+24,yb,cx+24,yt-30,K.c3,6);txt(g,'spring',cx-42,(yb+yt)/2+4,K.c2,'right','600 13px');txt(g,'damper',cx+42,(yb+yt)/2+4,K.c3,'left','600 13px');
+  seg(g,cx-36,yt,cx-36,yt+4,K.metal,6);seg(g,cx+R+5,yt,cx+R+5,yw,K.metal,5);seg(g,cx+30,yt,cx+R+7,yt,K.metal,6);seg(g,cx,yw,cx+R+7,yw,K.metal,6);disc(g,cx,yw,R,K.tire);disc(g,cx,yw,R*.55,K.rim);const a=p*P.l/TAU/.32;for(let i=0;i<5;i++)seg(g,cx,yw,cx+R*.5*Math.cos(a+i*TAU/5),yw+R*.5*Math.sin(a+i*TAU/5),K.tire,3);
+  // the road covers the part of the tire that is pressed flat
+  poly(g,[...e,[w+4,h],[0,h]],K.road);poly(g,e,null,K.ink2,2.5);
+  // tire force
+  const fx=cx+R+30,fl=clamp(F/D.W0*46,0,150);if(air)txt(g,'no contact',cx+R+12,yr-24,K.bad,'left','600 14px');else{arrow(g,fx,yr+34,fx,yr+34-fl,K.c4,6);txt(g,(wide?'tire force ':'')+fmt(F/1000,1)+' kN',fx+12,yr+30,K.mark,'left','600 13px')}
+  rr(g,10,10,wide?250:w-20,26,8);g.fillStyle=K.panel;g.fill();txt(g,D.f>D.fv*1.05?'Slow motion, '+fmt(D.f/D.fv,0)+' times slower':'Real time',20,28,K.ink,'left','600 13px');
+  if(wide){const m=Math.max(1,D.Z,D.U),x=w*.6;scope(g,x,12,w-x-12,h-120,T,3/D.fv,m*1.05,[['road',t=>Math.sin(TAU*D.fv*t),5,0],['body',t=>this.s(D.z,TAU*D.fv*t),1,0],['wheel',t=>this.s(D.u,TAU*D.fv*t),2,1]],'Height, last 3 waves')}},
+ read(T,P,D){return'Waves at '+fmt(D.f,1)+' Hz. For each 1 cm of the road the wheel moves '+fmt(D.U,2)+' cm and the body '+fmt(D.Z,2)+' cm. The smallest tire force is '+fmt(Math.max(0,D.W0-D.dF)/1000,1)+' kN'+(D.dF>D.W0?', so the tire leaves the road.':'.')}};
+// Animated picture of a dashboard. A file scene_NAME.js defines SCENE and exkit.dash puts both into the page.
+//   title, h        heading and height of the picture
+//   range [a,b]     time of the simulation. Leave it out for a steady oscillation
+//   speeds, speed   choices of the playback speed and the first one
+//   sliders         extra sliders, same format as in dash(). A ninth entry 'log' makes the slider logarithmic
+//   cases           names of the experiments, the chosen one is CASE
+//   pick(P)         experiment that a preset should show
+//   heads()         numbers of the plots that show the present time
+//   prep(P,r)       values for the picture, computed once for each setting. r is the result of compute(P)
+//   marks(P,r,D)    extra series for the plots, [[plot number, series], ...]
+//   draw(g,w,h,T,P,D)   picture at the time T,   read(T,P,D)   text under the picture
+let CASE=0,T=SCENE.range?SCENE.range[0]:0,D={},K={},play=!matchMedia('(prefers-reduced-motion: reduce)').matches,rate=SCENE.speed||1,maps=[],hold=0,tp=0,FS=0; // FS is the simulated time between two pictures
+const TAU=2*Math.PI;
+for(const s of SCENE.sliders||[])S.push(s);
+function at(s,t){const h=s.x[1]-s.x[0],u=clamp((t-s.x[0])/h,0,s.x.length-1),i=Math.min(s.x.length-2,Math.floor(u));return s.y[i]+(u-i)*(s.y[i+1]-s.y[i])}
+function integ(x,y){const o=[0];for(let i=1;i<x.length;i++)o.push(o[i-1]+(y[i]+y[i-1])/2*(x[i]-x[i-1]));return{x,y:o}}
+const fmt=(v,n=1)=>isFinite(v)?(Math.abs(v)>=1e4?'very large':(Math.abs(v)<.5*10**-n?0:v).toFixed(n)):'none';
+function rr(g,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function poly(g,p,fill,stroke,lw=1.5){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));if(fill){g.closePath();g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function seg(g,x,y,u,v,col,lw=2,ds=[]){g.save();g.setLineDash(ds);g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();g.restore()}
+function disc(g,x,y,r,fill,stroke,lw=2){g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function txt(g,s,x,y,col=K.ink,al='left',f='13px'){g.font=f+' system-ui,"Segoe UI",Roboto,sans-serif';g.textAlign=al;g.fillStyle=col;g.fillText(s,x,y)}
+function arrow(g,x,y,u,v,col,lw=4){const d=Math.hypot(u-x,v-y);if(d<2)return;const a=Math.atan2(v-y,u-x),b=Math.min(11,d);g.save();g.lineCap='butt';seg(g,x,y,u-b*.8*Math.cos(a),v-b*.8*Math.sin(a),col,lw);poly(g,[[u,v],[u-b*Math.cos(a-.45),v-b*Math.sin(a-.45)],[u-b*Math.cos(a+.45),v-b*Math.sin(a+.45)]],col);g.restore()}
+function coil(g,x,y1,y2,r,n,col,lw=2.5){const p=[[x,y1]],d=(y2-y1)/(n+1);for(let i=0;i<n;i++)p.push([x+(i%2?-r:r),y1+d*(i+.5+.5*(i>0))]);p.push([x,y2]);poly(g,p,null,col,lw)}
+// the last seconds of some signals. list: [name, function of time, color number, dash number]
+function scope(g,x,y,w,h,t,win,amp,list,title){g.save();rr(g,x,y,w,h,8);g.fillStyle=K.panel;g.fill();g.strokeStyle=K.line;g.lineWidth=1;g.stroke();const top=y+22+16*Math.ceil(list.length/2),m=(top+y+h-6)/2,s=(y+h-10-top)/2/amp;txt(g,title,x+10,y+17,K.ink2,'left','12px');
+ list.forEach(([n,,c,d],i)=>{const u=x+10+(i%2)*(w/2-4),v=y+34+16*Math.floor(i/2);seg(g,u,v-4,u+18,v-4,K['c'+c],2.5,DS[d]);txt(g,n,u+23,v,K.ink,'left','12px')});
+ seg(g,x+8,m,x+w-8,m,K.line,1);rr(g,x+1,top,w-2,y+h-top-2,4);g.clip();
+ for(const[,f,c,d]of list){g.beginPath();for(let i=0;i<=120;i++){const u=x+8+(w-22)*i/120,v=m-s*f(t-win*(1-i/120));i?g.lineTo(u,v):g.moveTo(u,v)}g.strokeStyle=K['c'+c];g.lineWidth=2.2;g.setLineDash(DS[d]);g.stroke();g.setLineDash([]);disc(g,x+w-14,m-s*f(t),4,K['c'+c])}g.restore()}
+function carSide(g,x,y,a,s,col,rot,ghost){g.save();g.translate(x,y);g.rotate(-a);g.scale(s,s);if(ghost)g.globalAlpha=.4;
+ g.beginPath();g.moveTo(-42,-10);g.lineTo(-42,-24);g.quadraticCurveTo(-40,-29,-32,-30);g.lineTo(-20,-43);g.quadraticCurveTo(-17,-46,-12,-46);g.lineTo(8,-46);g.quadraticCurveTo(13,-46,17,-42);g.lineTo(27,-31);g.lineTo(38,-28);g.quadraticCurveTo(44,-26,44,-20);g.lineTo(44,-10);g.closePath();g.fillStyle=col;g.fill();
+ poly(g,[[-25,-31],[-16,-41],[-4,-41],[-4,-31]],K.glass);poly(g,[[0,-31],[0,-41],[9,-41],[19,-31]],K.glass);
+ for(const q of[-26,26]){disc(g,q,-9,10,K.tire);disc(g,q,-9,5,K.rim);seg(g,q-5*Math.cos(rot),-9-5*Math.sin(rot),q+5*Math.cos(rot),-9+5*Math.sin(rot),K.tire,2)}g.restore()}
+function colors(){for(const k of['ink','ink2','line','panel','accent','good','bad','c1','c2','c3','c4','c5','sky','land','far','road','mark','glass','tire','rim','metal'])K[k]=cv('--'+k)}
+function paint(){const c=$('#scene'),r=devicePixelRatio||1,w=c.clientWidth,h=SCENE.h,W=Math.round(w*r),H=Math.round(h*r);if(!w)return;if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);g.lineJoin='round';SCENE.draw(g,w,h,T,P,D);$('#rd').textContent=SCENE.read(T,P,D);
+ if(SCENE.range){$('#tm').value=T;$('#tmo').textContent=fmt(T,SCENE.range[1]<5?2:1)+' s';const on=SCENE.heads?SCENE.heads():[];document.querySelectorAll('.plots .cv').forEach((d,i)=>{const m=maps[i],s=last.plots[i].series[0],l=d.children[1],p=d.children[2],ok=on.includes(i)&&T>=s.x[0];l.hidden=p.hidden=!ok;if(!ok)return;const x=m.X(T),y=m.Y(at(s,T));l.style.left=x+'px';p.style.left=x+'px';p.style.top=clamp(y,m.t,m.b)+'px'})}}
+function fresh(r){colors();D=SCENE.prep?SCENE.prep(P,r):{}}
+function seek(t){T=t;hold=0;paint()}
+function setPlay(v){play=v;$('#pp').textContent=v?'Pause':'Play';tp=0;if(v)requestAnimationFrame(tick)}
+let busy=false;
+function tick(n){if(!play){busy=false;return}if(busy===n)return;busy=n;const d=tp?Math.min(.06,(n-tp)/1000):0;tp=n;if(SCENE.range&&T>=SCENE.range[1]){hold+=d;if(hold>1.5){T=SCENE.range[0];hold=0}}else{FS=d*rate;T+=FS;if(SCENE.range)T=Math.min(T,SCENE.range[1])}paint();requestAnimationFrame(tick)}
+function setCase(i){if(i===CASE)return;CASE=i;document.querySelectorAll('.cs').forEach((q,j)=>q.setAttribute('aria-pressed',i===j));show()}
+function bar(){const b=$('#bar'),mk=(t,f)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.addEventListener('click',()=>f(e));b.append(e);return e};
+ (SCENE.cases||[]).forEach((n,i)=>{const e=mk(n,()=>{setCase(i);seek(SCENE.range[0])});e.className='cs';e.setAttribute('aria-pressed',!i)});
+ mk('',()=>setPlay(!play)).id='pp';if(SCENE.range)mk('Restart',()=>{seek(SCENE.range[0]);if(!play)setPlay(true)});
+ const l=document.createElement('label'),s=document.createElement('select');l.textContent='Speed ';for(const v of SCENE.speeds||[.5,1,2]){const o=document.createElement('option');o.value=v;o.textContent=v+'x';o.selected=v===rate;s.append(o)}s.addEventListener('change',()=>rate=+s.value);l.append(s);b.append(l);
+ if(SCENE.range){const q=document.createElement('label');q.className='time';q.innerHTML='Time <output id="tmo"></output><input type="range" id="tm">';b.append(q);const e=$('#tm');e.min=SCENE.range[0];e.max=SCENE.range[1];e.step=(SCENE.range[1]-SCENE.range[0])/1000;e.addEventListener('input',()=>{if(play)setPlay(false);seek(+e.value)})}
+ $('#scene').style.height=SCENE.h+'px';$('#scene').setAttribute('aria-label',SCENE.title+'. The text below the picture gives the present values.')}
+const SC=true,P={},$=q=>document.querySelector(q);let last;
+function show(){for(const s of S){const e=$('#i_'+s[0]);P[s[0]]=s[8]?10**e.value:+e.value;$('#o_'+s[0]).textContent=P[s[0]].toFixed(s[6]??0)+(s[7]?' '+s[7]:'')}
+ const r=last=compute(P);if(r.msgs)r.msg=r.msgs[CASE];if(SC){fresh(r);if(SCENE.marks)for(const[i,q]of SCENE.marks(P,r,D))r.plots[i].series.push(q)}$('#msg').textContent=r.msg[1];$('#msg').className=r.msg[0]?'good':'bad';$('.out').innerHTML='';for(const[k,l,v,u]of r.out){const d=document.createElement('div'),b=document.createElement('b');d.dataset.k=k;d.dataset.v=v;d.textContent=l;b.textContent=(typeof v==='number'?(isFinite(v)?(Math.abs(v)<5e-4?0:+v.toPrecision(4)):'none'):v)+(u&&isFinite(v)?' '+u:'');d.append(b);$('.out').append(d)}
+ const bx=$('.plots');if(bx.children.length!==r.plots.length){bx.innerHTML='';r.plots.forEach(()=>{const d=document.createElement('div');d.className='card';d.innerHTML='<h2></h2><div class="cv"><canvas role="img"></canvas><i class="l" hidden></i><i class="p" hidden></i></div><div class="leg"></div>';bx.append(d)})}
+ r.plots.forEach((p,i)=>{const d=bx.children[i];d.querySelector('h2').textContent=p.t;d.querySelector('canvas').setAttribute('aria-label',p.t+'. '+p.yl+' against '+p.xl+'. Curves '+p.series.map(s=>s.n).filter(Boolean).join(', '));const l=d.querySelector('.leg');l.innerHTML='';p.series.forEach((s,j)=>{if(!s.n)return;const e=document.createElement('span'),k=s.c||j%5+1;e.innerHTML='<svg width="26" height="8" aria-hidden="true">'+(s.dots?`<circle cx="13" cy="4" r="3" fill="var(--c${k})"/>`:`<line x1="0" y1="4" x2="26" y2="4" stroke="var(--c${k})" stroke-width="2" stroke-dasharray="${DS[(s.d??j)%5].join(' ')}"/>`)+'</svg>';e.append(s.n);l.append(e)});const q=draw(d.querySelector('canvas'),p);if(SC)maps[i]=q});if(SC)paint()}
+function set(v,b){for(const s of S)$('#i_'+s[0]).value=v[s[0]]??s[5];document.querySelectorAll('.pre button').forEach(q=>q.setAttribute('aria-pressed',q===b));show()}
+for(const s of S){const l=document.createElement('label');l.innerHTML=`<span></span><output id="o_${s[0]}"></output><input type="range" id="i_${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}">`;l.firstChild.textContent=s[1];l.htmlFor='i_'+s[0];$('#ctl').append(l);l.querySelector('input').addEventListener('input',()=>{document.querySelectorAll('.pre button').forEach(q=>q.setAttribute('aria-pressed',false));show()})}
+PRE.forEach(([n,v])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.addEventListener('click',()=>{set(v,b);if(SC){if(SCENE.pick)setCase(SCENE.pick(P));if(SCENE.range)seek(SCENE.range[0])}});$('.pre').append(b)});
+let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(show,120)});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',show);
+if(SC)bar();set(PRE[0][1],$('.pre button'));if(SC)setPlay(play);
+</script></body></html>

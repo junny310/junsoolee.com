@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull-up g Lab</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --on-accent:#FFFFFF;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --terrain:#D8CFBF; --terrain2:#8C7A5B; --envelope:rgba(37,99,168,0.10); --sky:#F8FAFC;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark; --on-accent:#0D1219;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --terrain:#3B3428; --terrain2:#A8977A; --envelope:rgba(91,155,224,0.13); --sky:#0A0F15;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark; --on-accent:#0D1219;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --terrain:#3B3428; --terrain2:#A8977A; --envelope:rgba(91,155,224,0.13); --sky:#0A0F15;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:72ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stage h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0;padding:10px 12px 0}
+.canvasbox{position:relative;aspect-ratio:16/9;max-width:100%;background:var(--space)}
+.canvasbox.vn{aspect-ratio:16/10}
+canvas{display:block;width:100%;height:100%}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.timebar output{font:12px var(--mono);min-width:118px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 12px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.ro.wide{grid-column:1/-1}
+.readouts.dim .ro:not(.keep) .v,.readouts.dim .ro:not(.keep) .n{opacity:.4}
+@media (max-width:600px){.canvasbox{aspect-ratio:4/3}.canvasbox.vn{aspect-ratio:4/3}}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right;white-space:nowrap;padding-left:8px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+ul.notice{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink)} ul.notice li{margin-bottom:5px}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Pull-up g Lab: clearing the ridge</h1>
+    <p class="sub">A representative model of the pull-out after weapon release in the final strike mission of <i>Top Gun: Maverick</i> (2022). An F/A-18E-class jet flies level at speed V and must just clear a ridge of height H that is d ahead. The ridge sets the radius, the speed sets the g. No number here is taken from the film.</p>
+  </div>
+  <div class="units">sea level ρ<sub>∞</sub> = 1.225 kg/m³ · g = 9.807 m/s²<br>1 kt = 0.5144 m/s · 1 ft = 0.3048 m</div>
+</header>
+
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Slide cases</span>
+  <button data-p="base" aria-pressed="true">Pull-out (slide 5)</button>
+  <button data-p="fast" aria-pressed="false">Faster entry 250 m/s</button>
+  <button data-p="slow" aria-pressed="false">Slower entry 180 m/s</button>
+  <button data-p="high" aria-pressed="false">Higher ridge 400 m</button>
+  <button data-p="heavy" aria-pressed="false">Heavier 23 t</button>
+  <button data-p="corner" aria-pressed="false">Tightest legal pull at V*</button>
+</div>
+
+<div class="main">
+  <div class="col">
+  <section class="stage" aria-label="Side view of the pull-up over the ridge">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Side view of the pull-up over the ridge with a g-meter."></canvas>
+    </div>
+    <div class="timebar">
+      <button id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="Time along the maneuver">
+      <output id="tnow" for="scrub" aria-live="off">0.00 s · 1.00 g</output>
+    </div>
+    <div class="readouts" id="ro-grid">
+      <div class="ro wide keep"><div class="k">Checks (required n against the limits)</div><div class="v pills" id="r-out" aria-live="polite"><span class="pill neutral">—</span></div></div>
+      <div class="ro"><div class="k">Radius R = (d² + H²)/(2H)</div><div class="v" id="r-R">—</div><div class="n" id="r-Rn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Required n = 1 + V²/(gR)</div><div class="v" id="r-n">—</div><div class="n" id="r-nn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Turn rate ω = g(n − 1)/V</div><div class="v" id="r-w">—</div><div class="n" id="r-wn">&nbsp;</div></div>
+      <div class="ro"><div class="k">At the crest</div><div class="v" id="r-c">—</div><div class="n" id="r-cn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Time above 7 g</div><div class="v" id="r-t7">—</div><div class="n" id="r-t7n">&nbsp;</div></div>
+      <div class="ro"><div class="k">Aero limit at V</div><div class="v" id="r-na">—</div><div class="n" id="r-nan">½ ρ<sub>∞</sub> V² c<sub>l,max</sub>/(W/S)</div></div>
+      <div class="ro"><div class="k">Corner velocity V*</div><div class="v" id="r-vc">—</div><div class="n" id="r-vcn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Lift L = nW</div><div class="v" id="r-L">—</div><div class="n" id="r-Ln">&nbsp;</div></div>
+      <div class="ro"><div class="k">Pilot (75 kg) feels</div><div class="v" id="r-p">—</div><div class="n" id="r-pn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Start of pull for n<sub>limit</sub></div><div class="v" id="r-d">—</div><div class="n" id="r-dn">&nbsp;</div></div>
+      <div class="ro wide"><div class="k">Entry-speed window for this ridge (within aero and structural limits)</div><div class="v" id="r-win">—</div><div class="n" id="r-winn">&nbsp;</div></div>
+    </div>
+  </section>
+  <section class="stage" aria-label="V-n diagram">
+    <h2>V–n diagram (sea level, positive half)</h2>
+    <div class="canvasbox vn">
+      <canvas id="vn" role="img" aria-label="V-n diagram with the current maneuver point."></canvas>
+    </div>
+  </section>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h2>Pull-out geometry</h2>
+      <div class="field"><label for="V">Entry speed V (m/s)</label><input type="number" id="V-n" step="1" min="120" max="300" aria-label="Entry speed value in metres per second"><input type="range" id="V" min="120" max="300" step="1"><div class="hint" id="V-hint">&nbsp;</div></div>
+      <div class="field"><label for="H">Ridge height H (m)</label><input type="number" id="H-n" step="5" min="50" max="800" aria-label="Ridge height value in metres"><input type="range" id="H" min="50" max="800" step="5"><div class="hint" id="H-hint">&nbsp;</div></div>
+      <div class="field"><label for="d">Distance to the crest d (m)</label><input type="number" id="d-n" step="1" min="100" max="2000" aria-label="Distance to the crest value in metres"><input type="range" id="d" min="100" max="2000" step="1"><div class="hint" id="d-hint">&nbsp;</div></div>
+    </div>
+    <div class="card">
+      <h2>Aircraft (F/A-18E-class)</h2>
+      <div class="field"><label for="m">Mass (kg)</label><input type="number" id="m-n" step="100" min="14000" max="30000" aria-label="Aircraft mass value in kilograms"><input type="range" id="m" min="14000" max="30000" step="100"><div class="hint" id="m-hint">&nbsp;</div></div>
+      <div class="field"><label for="cl">c<sub>l,max</sub></label><input type="number" id="cl-n" step="0.05" min="1" max="2.2" aria-label="Maximum lift coefficient value"><input type="range" id="cl" min="1" max="2.2" step="0.05"><div class="hint">Representative: 1.5.</div></div>
+      <div class="field"><label for="nl">Structural limit n<sub>limit</sub> at 20 t (g)</label><input type="number" id="nl-n" step="0.1" min="5" max="9" aria-label="Structural limit load factor value"><input type="range" id="nl" min="5" max="9" step="0.1"><div class="hint" id="nl-hint">About +7.5 g (approximate).</div></div>
+      <table class="ctable" aria-label="Fixed model parameters">
+        <tr><td>Wing area S</td><td>46.5 m² (500 ft²)</td></tr>
+        <tr><td>Density ρ<sub>∞</sub></td><td>1.225 kg/m³</td></tr>
+        <tr><td>Pilot, g-suit + straining</td><td>~9 g, 10–15 s</td></tr>
+        <tr><td>Pilot / head + helmet</td><td>75 kg / 7 kg</td></tr>
+      </table>
+      <p class="note">Pilot tolerance (representative): a g-suit (≈ +1 g) and a trained anti-g straining maneuver (≈ +2–3 g) let fighter pilots sustain about 9 g for 10–15 s or more; relaxed and unprotected, many people grey out around 4–6 g.</p>
+      <p class="note">Above the 20 t design mass the structure is taken as sized for a fixed lift n<sub>limit</sub>·W, so the allowed n falls as 1/W (representative rule). Approximate = recalled from memory; representative = chosen for this example, not film, Navy or Boeing data.</p>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <ul class="notice">
+        <li>The ridge fixes R; the g grows with <b>V²</b>. Faster is not better: at 250 m/s the same ridge needs over 10 g.</li>
+        <li>The circle is valid only if the ridge face is steeper than the crest angle γ<sub>c</sub> (drawn that way here); a shallower face needs a tighter circle and more g.</li>
+        <li>The bottom of the pull is the peak. Along the circle n = V²/(gR) + cos γ falls as the jet climbs (watch the g-meter).</li>
+        <li>More mass does not change the required g (pure kinematics), but the wing must make more lift: the aero limit drops, and with a fixed design lift n·W the allowed g drops too (6.52 g at 23 t) while V* stays put.</li>
+        <li>The tightest legal pull is at the corner velocity V*: <b>fly slower to turn tighter</b>, but not below V*, where the wing runs out of lift.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: point mass at constant speed V, sea-level density. The drag at 8 g is about as large as the full afterburner thrust, so the real airplane slows down (estimate about 200 m/s at the crest). The g at the crest and the time above 7 g are therefore upper values. The peak g at the bottom is not affected. Circle tangent to level flight through the crest: R = (d² + H²)/(2H), crest reached at γ<sub>c</sub> = 2 arctan(H/d). Lecture pull-up (bottom of the loop): n = 1 + V²/(gR), ω = g(n − 1)/V; on the circle n(γ) = V²/(gR) + cos γ. Aerodynamic limit n<sub>max</sub> = ½ρ<sub>∞</sub>V²c<sub>l,max</sub>/(W/S); corner velocity V* = √(2 n<sub>limit</sub>(W/S)/(ρ<sub>∞</sub>c<sub>l,max</sub>)). After the crest the animation unloads to a straight climb (n = cos γ<sub>c</sub>). Felt weight = n m g ("eyeballs down" for positive n). Above 20 t the allowed load factor is n<sub>limit</sub> × 20 t/m (structure sized for a fixed lift n<sub>limit</sub> × 20 t × g, a simplification); V* uses that allowed value. The ridge face is drawn steeper than γ<sub>c</sub> (foot at d − 0.7 H/tan γ<sub>c</sub>). F/A-18E numbers are approximate; the scenario numbers are representative and are not taken from the film. Companion to the AESP 420 (Fall 2026) turning-flight lecture, 9/29.</p>
+</div>
+
+<script>
+(()=>{
+// ---------------- model (same as TopGun_PullUp_sim.m)
+const g=9.807, rho=1.225, S=46.5, KT=0.5144, FT=0.3048, NPILOT=9, MP=75, MH=7, M_DESIGN=20000;
+function solve(p){
+  const W=p.m*g, WS=W/S;
+  const R=(p.d*p.d+p.H*p.H)/(2*p.H), c=p.V*p.V/(g*R), n=1+c, w=g*(n-1)/p.V;
+  const gc=2*Math.atan(p.H/p.d), nc=c+Math.cos(gc), tArc=R*gc/p.V;
+  const t7=n>7? R*Math.min(gc,Math.acos(Math.max(-1,Math.min(1,8-n))))/p.V : 0;
+  const ne=p.nl*Math.min(1,M_DESIGN/p.m);   // allowed n: fixed design lift n*W above the 20 t design mass
+  const na=0.5*rho*p.V*p.V*p.cl/WS, Vs=Math.sqrt(2*WS/(rho*p.cl)), Vc=Math.sqrt(2*ne*WS/(rho*p.cl));
+  const Rc=Vc*Vc/(g*(ne-1)), Rlt=Vc*Vc/(g*Math.sqrt(ne*ne-1)), wlt=g*Math.sqrt(ne*ne-1)/Vc;
+  const dFor=nn=>{const Rr=p.V*p.V/(g*(nn-1)); const q=2*Rr*p.H-p.H*p.H; return q>0?Math.sqrt(q):NaN;};
+  const dLim=dFor(ne), dMinC=(2*Rc*p.H-p.H*p.H)>0?Math.sqrt(2*Rc*p.H-p.H*p.H):NaN;
+  const k=1/(Vs*Vs)-1/(g*R), Vlo=k>0?1/Math.sqrt(k):Infinity, Vhi=Math.sqrt((ne-1)*g*R);
+  const Ldes=p.nl*M_DESIGN*g;
+  return {W,WS,R,c,n,w,gc,nc,tArc,t7,na,Vs,Vc,Rc,Rlt,wlt,ne,dLim,dMinC,Vlo,Vhi,L:n*W,Ldes,nEq:Ldes/W};
+}
+
+// ---------------- UI
+const $=id=>document.getElementById(id);
+const st={V:220,H:300,d:570,m:20000,cl:1.5,nl:7.5};
+const PRE={base:{V:220,H:300,d:570,m:20000,cl:1.5,nl:7.5}, fast:{V:250,H:300,d:570,m:20000,cl:1.5,nl:7.5},
+  slow:{V:180,H:300,d:570,m:20000,cl:1.5,nl:7.5}, high:{V:220,H:400,d:570,m:20000,cl:1.5,nl:7.5},
+  heavy:{V:220,H:300,d:570,m:23000,cl:1.5,nl:7.5}, corner:{V:186,H:300,d:486,m:20000,cl:1.5,nl:7.5}};
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const deg=r=>r*180/Math.PI;
+const setters={};
+function bind(id,dec){
+  const r=$(id), nEl=$(id+'-n');
+  const set=v=>{v=(v===''||v===null||String(v).trim()==='')?NaN:+v; const lo=+nEl.min, hi=+nEl.max; if(!isFinite(v)) v=st[id]; v=Math.min(hi,Math.max(lo,v)); st[id]=v; r.value=v; nEl.value=v.toFixed(dec);};
+  r.addEventListener('input',()=>{set(r.value); clearPreset(); update();});
+  nEl.addEventListener('change',()=>{set(nEl.value); clearPreset(); update();});
+  setters[id]=set;
+}
+bind('V',0); bind('H',0); bind('d',0); bind('m',0); bind('cl',2); bind('nl',1);
+function clearPreset(){document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false'));}
+function applyPreset(key){
+  const p=PRE[key]; Object.keys(p).forEach(k=>setters[k](p[k]));
+  document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===key?'true':'false'));
+  update();
+}
+document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>applyPreset(b.dataset.p)));
+
+let R=null, anim={on:false,t:null};
+// time line of the animation: level lead-in, the arc to the crest, then a straight climb after unloading
+function timeline(){
+  const lead=Math.max(1.2, 0.35*st.d/st.V), climb=R.gc<=Math.PI/2? Math.max(1.5, 0.5*R.tArc) : 0;   // no straight climb after passing vertical
+  return {lead, arc:R.tArc, climb, total:lead+R.tArc+climb};
+}
+function stateAt(t){
+  const T=timeline();
+  if(t<T.lead){ return {x:-(T.lead-t)*st.V, h:0, gam:0, n:1, ph:'level'}; }
+  const ta=t-T.lead;
+  if(ta<=T.arc){ const gm=st.V*ta/R.R; return {x:R.R*Math.sin(gm), h:R.R-R.R*Math.cos(gm), gam:gm, n:R.c+Math.cos(gm), ph:'arc'}; }
+  const tc=ta-T.arc, gm=R.gc, x0=R.R*Math.sin(gm), h0=R.R-R.R*Math.cos(gm);
+  return {x:x0+st.V*tc*Math.cos(gm), h:h0+st.V*tc*Math.sin(gm), gam:gm, n:Math.cos(gm), ph:'climb'};
+}
+function update(){
+  R=solve(st);
+  anim.on=false; $('play').textContent='Play'; anim.t=null; { const T=timeline(); $('scrub').value=Math.round(1000*T.lead/T.total); }
+  readouts(); draw(); drawVn();
+}
+function status(){
+  const r=R, out=[];
+  if(r.na<1) out.push(['bad','Below the 1-g stall speed: cannot even hold level flight']);
+  else if(r.n>r.na) out.push(['bad',`Aero limit exceeded: needs ${r.n.toFixed(2)} g, the wing can give ${r.na.toFixed(2)} g – it stalls and cannot clear the ridge`]);
+  else out.push(['good',`Within the aero limit (${r.na.toFixed(2)} g)`]);
+  const lim=r.ne.toFixed(2)+' g'+(st.m>M_DESIGN?' at this mass':'');
+  out.push(r.n>r.ne? ['bad',`Over-g: ${r.n.toFixed(2)} g > structural ${lim}`] : ['good',`Within the structural limit (${lim})`]);
+  out.push(r.n>NPILOT? ['bad',`Beyond pilot tolerance (~${NPILOT} g): risk of G-LOC`] : (r.n>7? ['warn',`Near pilot tolerance (~${NPILOT} g with g-suit and straining) – ${r.t7.toFixed(2)} s above 7 g`] : ['good','Within a trained, g-suited pilot\'s tolerance']));
+  if(st.d<st.H) out.push(['warn','d < H: the circle passes vertical before the crest – not a realistic pull-up']);
+  return out;
+}
+function readouts(){
+  const r=R;
+  $('r-out').innerHTML=status().map(o=>`<span class="pill ${o[0]}">${o[1]}</span>`).join('');
+  $('r-R').textContent=fmt(r.R,1)+' m'; $('r-Rn').textContent=`${fmt(r.R/FT)} ft · V²/(gR) = ${r.c.toFixed(3)}`;
+  $('r-n').textContent=r.n.toFixed(2)+' g'; $('r-nn').textContent='bottom of the pull-up (peak)';
+  $('r-w').textContent=r.w.toFixed(4)+' rad/s'; $('r-wn').textContent=deg(r.w).toFixed(1)+' °/s';
+  $('r-c').textContent=`γ = ${deg(r.gc).toFixed(1)}°`; $('r-cn').textContent=`after ${r.tArc.toFixed(2)} s · n there ${r.nc.toFixed(2)} g`;
+  $('r-t7').textContent=r.t7.toFixed(2)+' s'; $('r-t7n').textContent=r.n>7?'on the circle, n = V²/(gR) + cos γ':'n never reaches 7 g';
+  $('r-na').textContent=r.na.toFixed(2)+' g';
+  $('r-vc').textContent=fmt(r.Vc,1)+' m/s'; $('r-vcn').textContent=`${fmt(r.Vc/KT)} kt · pull-up from level: R ${fmt(r.Rc,1)} m, ω ${deg(g*(r.ne-1)/r.Vc).toFixed(1)} °/s · level turn: R ${fmt(r.Rlt,1)} m, ω ${deg(r.wlt).toFixed(1)} °/s`;
+  $('r-L').textContent=(r.L/1e6).toFixed(3)+' MN'; $('r-Ln').innerHTML=`W = ${fmt(r.W)} N · design lift ${(r.Ldes/1e6).toFixed(3)} MN (n<sub>limit</sub> × 20 t × g) → allowed ${r.ne.toFixed(2)} g at this mass`;
+  $('r-p').textContent=fmt(MP*r.n)+' kg-force'; $('r-pn').textContent=`${(MP*r.n*g/1000).toFixed(2)} kN · head + helmet ${fmt(MH*r.n)} kg-force · eyeballs down`;
+  if(isFinite(r.dLim)){ $('r-d').textContent=fmt(r.dLim)+' m'; const dd=r.dLim-st.d; $('r-dn').textContent=(Math.abs(dd)<0.5?'= current d':(dd>0?`${fmt(dd)} m earlier than now`:`${fmt(-dd)} m later than now is still OK`))+` · at V*: ${isFinite(r.dMinC)?fmt(r.dMinC)+' m':'—'}`; }
+  else { $('r-d').textContent='—'; $('r-dn').textContent=`a ${R.ne.toFixed(2)} g circle at this V tops out below the crest (2R < H)`; }
+  { const VMIN=100, VMAX=300; // beyond ~100-300 m/s (about Mach 0.3-0.9) the model is not trusted
+    if(isFinite(r.Vlo) && r.Vlo<=r.Vhi && r.Vhi>=VMIN && r.Vlo<=VMAX){ const lo=Math.max(r.Vlo,VMIN), hi=Math.min(r.Vhi,VMAX);
+      $('r-win').textContent=`${r.Vlo<VMIN?'< ':''}${fmt(lo)} – ${fmt(hi)}${r.Vhi>VMAX?'+':''} m/s`;
+      $('r-winn').textContent=`${fmt(lo/KT)} – ${fmt(hi/KT)} kt · below: the wing cannot make the lift; above: over-g`+((r.Vlo<VMIN||r.Vhi>VMAX)?' · clipped: beyond the 100–300 m/s model range':''); }
+    else if(isFinite(r.Vlo) && r.Vlo<=r.Vhi){ $('r-win').textContent='beyond model'; $('r-winn').textContent='the window lies outside the 100–300 m/s model range'; }
+    else { $('r-win').textContent='none'; $('r-winn').textContent='no entry speed clears this ridge within both limits'; } }
+  const past=st.d<st.H; $('ro-grid').classList.toggle('dim',past);
+  if(past){ $('r-c').textContent='—'; $('r-cn').textContent='d < H: the circle passes vertical before the crest'; $('r-t7').textContent='—'; $('r-t7n').textContent='not a realistic pull-up'; }
+  $('V-hint').textContent=`${fmt(st.V/KT,1)} kt · Mach ≈ ${(st.V/340.3).toFixed(2)} · 1-g stall ${fmt(R.Vs,1)} m/s`;
+  $('H-hint').textContent=`${fmt(st.H/FT)} ft above the jet's altitude.`;
+  $('d-hint').textContent=`${fmt(st.d/FT)} ft from the start of the pull to the crest.`;
+  $('m-hint').textContent=`W = ${fmt(R.W)} N · W/S = ${fmt(R.WS,1)} N/m² (combat mass ~20,000 kg, representative).`;
+  $('cv').setAttribute('aria-label',`Side view: level entry at ${st.V} m/s, circle of radius ${fmt(R.R,1)} m over a ridge ${st.H} m high at ${st.d} m. Required load factor ${R.n.toFixed(2)} g at the bottom.`);
+  $('vn').setAttribute('aria-label',`V-n diagram: corner velocity ${fmt(R.Vc,1)} m/s, structural limit ${R.ne.toFixed(2)} g; current point ${st.V} m/s at ${R.n.toFixed(2)} g.`);
+}
+
+// ---------------- drawing helpers
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function setup(cv){const ctx=cv.getContext('2d'); const o={cv,ctx,W:0,H:0,DPR:1};
+  o.resize=()=>{const r=cv.getBoundingClientRect(); o.DPR=window.devicePixelRatio||1; o.W=r.width; o.H=r.height; cv.width=Math.round(o.W*o.DPR); cv.height=Math.round(o.H*o.DPR);}; return o;}
+const A=setup($('cv')), B=setup($('vn'));
+function niceStep(range,n){const raw=range/n, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p; return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;}
+function halo(ctx,txt,x,y,col){ctx.lineWidth=4; ctx.strokeStyle=css('--space'); ctx.lineJoin='round'; ctx.strokeText(txt,x,y); ctx.fillStyle=col; ctx.fillText(txt,x,y);}
+function ncol(n){ return (n>NPILOT||n>R.na||n>R.ne)?css('--bad'):(n>7?css('--warn'):css('--good')); }
+
+function draw(){
+  const {ctx,W,H,DPR}=A; if(!W||!R) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const small=W<520, fs=small?11:12; ctx.font=`${fs}px ${css('--body')}`;
+  const ink=css('--ink'), ink2=css('--ink2'), path=css('--earth'), bad=css('--bad');
+  const T=timeline(), end=stateAt(T.total), start=stateAt(0);
+  // world box: from lead-in start to beyond the ridge foot, 0 .. top of the climb
+  const x0=Math.min(start.x,-0.1*st.d), x1=Math.max(st.d*1.45, end.x, st.d+0.6*st.H), y1=Math.max(end.h, st.H*1.3, R.R*(1-Math.cos(R.gc))*1.1);
+  const rad=small?30:46, dialW=2*rad+24;   // the g-meter sits in its own strip on the left
+  const padL=dialW+(small?30:40), padR=small?12:18, padT=small?16:20, padB=small?30:34;
+  const sc=Math.min((W-padL-padR)/(x1-x0),(H-padT-padB)/(y1*1.08));
+  const X=x=>padL+(x-x0)*sc, Y=h=>H-padB-h*sc;
+  // grid
+  ctx.strokeStyle=css('--grid'); ctx.lineWidth=1; const step=niceStep((x1-x0),small?4:7); ctx.beginPath();
+  for(let x=Math.ceil(x0/step)*step;x<=x1;x+=step){ctx.moveTo(X(x),Y(0)); ctx.lineTo(X(x),padT);} for(let h=0;h<=y1;h+=step){ctx.moveTo(X(x0),Y(h)); ctx.lineTo(X(x1),Y(h));} ctx.stroke();
+  ctx.fillStyle=ink2; ctx.textAlign='center'; for(let x=Math.ceil(x0/step)*step;x<=x1;x+=step) ctx.fillText(fmt(Math.abs(x)<1e-6?0:x),X(x),H-padB+14);
+  ctx.fillText(small?'distance (m), to scale':'distance from the start of the pull (m) · drawn to scale',(X(x0)+X(x1))/2,H-6);
+  ctx.textAlign='right'; for(let h=step;h<=y1;h+=step) ctx.fillText(fmt(h),padL-4,Y(h)+4);
+  // ridge
+  // near face steeper than the crest angle gamma_c, so the circle through the crest clears it
+  const foot1=st.d-0.7*st.H/Math.tan(Math.min(R.gc,85*Math.PI/180)), foot2=st.d+0.9*st.H;
+  ctx.fillStyle=css('--terrain'); ctx.strokeStyle=css('--terrain2'); ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(X(x0),Y(0)); ctx.lineTo(X(foot1),Y(0)); ctx.lineTo(X(st.d),Y(st.H)); ctx.lineTo(X(foot2),Y(0)); ctx.lineTo(X(x1),Y(0)); ctx.lineTo(X(x1),Y(0)+4); ctx.lineTo(X(x0),Y(0)+4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // path (full), then flown part thicker
+  const trace=(t1,col,wid,dash)=>{ctx.strokeStyle=col; ctx.lineWidth=wid; ctx.setLineDash(dash); ctx.beginPath(); const N=240; for(let i=0;i<=N;i++){const s=stateAt(t1*i/N); i?ctx.lineTo(X(s.x),Y(s.h)):ctx.moveTo(X(s.x),Y(s.h));} ctx.stroke(); ctx.setLineDash([]);};
+  const flyable=R.n<=R.na && R.na>=1;
+  trace(T.total, flyable?path:bad, 1.3, [5,4]);
+  const tNow=anim.t===null?T.lead:anim.t;   // default view: the bottom of the pull (peak g)
+  trace(tNow, flyable?path:bad, 2.6, []);
+  // crest marker and labels
+  ctx.fillStyle=bad; ctx.beginPath(); ctx.moveTo(X(st.d),Y(st.H)-2); ctx.lineTo(X(st.d)-6,Y(st.H)-12); ctx.lineTo(X(st.d)+6,Y(st.H)-12); ctx.closePath(); ctx.fill();
+  { const lab=`crest d ${fmt(st.d)} m, H ${fmt(st.H)} m`, lw=ctx.measureText(lab).width; const right=X(st.d)+9+lw>W-padR;
+    ctx.textAlign=right?'right':'left'; halo(ctx,lab,right?X(st.d)-9:X(st.d)+9,right?Y(st.H)+fs+8:Y(st.H)-6,ink2); }
+  // centre of the circle (if on screen)
+  if(Y(R.R)>padT){ ctx.strokeStyle=ink2; ctx.lineWidth=1; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(X(0),Y(0)); ctx.lineTo(X(0),Y(R.R)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(X(0)-5,Y(R.R)); ctx.lineTo(X(0)+5,Y(R.R)); ctx.moveTo(X(0),Y(R.R)-5); ctx.lineTo(X(0),Y(R.R)+5); ctx.stroke(); ctx.textAlign='left'; halo(ctx,`R = ${fmt(R.R,1)} m`,X(0)+6,Y(R.R*0.62),ink2); }
+  // aircraft
+  const q=stateAt(tNow); const ax=X(q.x), ay=Y(q.h), cg=Math.cos(q.gam), sg=Math.sin(q.gam);
+  const pt=(u,v)=>[ax+u*cg+v*sg, ay-u*sg+v*cg];
+  ctx.fillStyle=css('--accent'); ctx.beginPath(); [[12,0],[-8,-6],[-4,0],[-8,6]].forEach((p,i)=>{const [a,b]=pt(p[0],p[1]); i?ctx.lineTo(a,b):ctx.moveTo(a,b);}); ctx.closePath(); ctx.fill();
+  if(!flyable){ ctx.textAlign='right'; halo(ctx, R.na<1?'below the 1-g stall speed':'the wing cannot make this lift', W-padR-4, padT+fs, bad); }
+  // g-meter dial (left strip)
+  const cx=rad+14, cy=padT+rad+10, a0=Math.PI*0.75, a1=Math.PI*2.25, nMax=12;
+  const ang=n=>a0+(Math.max(0,Math.min(nMax,n))/nMax)*(a1-a0);
+  ctx.fillStyle=css('--panel'); ctx.strokeStyle=css('--line'); ctx.lineWidth=1; ctx.beginPath(); ctx.arc(cx,cy,rad+6,0,7); ctx.fill(); ctx.stroke();
+  const band=(n1,n2,col)=>{ if(n2<=n1) return; ctx.strokeStyle=col; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(cx,cy,rad-3,ang(n1),ang(n2)); ctx.stroke(); };
+  band(0,Math.min(R.ne,R.na),css('--good')); band(Math.min(R.ne,R.na),NPILOT,css('--warn')); band(NPILOT,nMax,bad);
+  ctx.fillStyle=ink2; ctx.font=`${small?9:10}px ${css('--mono')}`; ctx.textAlign='center';
+  for(let n=0;n<=nMax;n+=small?4:2){const a=ang(n); ctx.fillText(n,cx+(rad-14)*Math.cos(a),cy+(rad-14)*Math.sin(a)+3);}
+  { const ap=ang(R.n); ctx.strokeStyle=ncol(R.n); ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(cx+(rad+1)*Math.cos(ap),cy+(rad+1)*Math.sin(ap)); ctx.lineTo(cx+(rad+8)*Math.cos(ap),cy+(rad+8)*Math.sin(ap)); ctx.stroke(); }
+  const an=ang(q.n); ctx.strokeStyle=ink; ctx.lineWidth=2.2; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+(rad-6)*Math.cos(an),cy+(rad-6)*Math.sin(an)); ctx.stroke();
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(cx,cy,3,0,7); ctx.fill();
+  ctx.font=`${fs}px ${css('--body')}`; ctx.fillStyle=ink2; ctx.fillText('g',cx,cy-rad*0.3);
+  ctx.font=`600 ${small?12:14}px ${css('--mono')}`; ctx.fillStyle=ncol(q.n); ctx.fillText(q.n.toFixed(2)+' g',cx,cy+rad+24); ctx.font=`${fs}px ${css('--body')}`; ctx.fillStyle=ink2; ctx.fillText('g-meter',cx,cy+rad+24+fs+4); ctx.fillText(`peak ${R.n.toFixed(2)} g`,cx,cy+rad+24+2*(fs+4));
+  ctx.font=`${fs}px ${css('--body')}`;
+  if(q.ph==='climb'){ const t=`unload → ${q.n.toFixed(2)} g`, fit=X(q.x)+14+ctx.measureText(t).width<W; ctx.textAlign=fit?'left':'right'; halo(ctx,t,fit?X(q.x)+10:W-6,Y(q.h)+(fit?fs+6:fs+26),ink2); }
+  $('tnow').textContent=`${(tNow-T.lead).toFixed(2)} s · ${q.n.toFixed(2)} g`+(q.ph==='climb'?' · unload':(q.ph==='level'?' · level':''));
+}
+
+function drawVn(){
+  const {ctx,W,H,DPR}=B; if(!W||!R) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const small=W<520, fs=small?11:12; ctx.font=`${fs}px ${css('--body')}`;
+  const ink=css('--ink'), ink2=css('--ink2'), bad=css('--bad');
+  const L=small?34:44, Rm=small?10:16, top=12, bot=H-(small?34:40);
+  const vMax=320, nTop=Math.max(12, Math.min(16, Math.ceil(R.n+1)));
+  const X=v=>L+v/vMax*(W-L-Rm), Y=n=>bot-n/nTop*(bot-top);
+  ctx.strokeStyle=css('--grid'); ctx.lineWidth=1; ctx.fillStyle=ink2; ctx.beginPath(); ctx.textAlign='right';
+  for(let n=0;n<=nTop;n+=2){ctx.moveTo(X(0),Y(n)); ctx.lineTo(X(vMax),Y(n)); ctx.fillText(n,X(0)-5,Y(n)+4);}
+  ctx.textAlign='center'; for(let v=0;v<=vMax;v+=small?80:40){ctx.moveTo(X(v),top); ctx.lineTo(X(v),bot); ctx.fillText(v,X(v),bot+14);} ctx.stroke();
+  ctx.fillText('true airspeed V (m/s)',(X(0)+X(vMax))/2,bot+(small?28:32));
+  ctx.save(); ctx.translate(11,(top+bot)/2); ctx.rotate(-Math.PI/2); ctx.fillText('load factor n',0,0); ctx.restore();
+  const naOf=v=>0.5*rho*v*v*st.cl/R.WS;
+  // envelope fill
+  ctx.fillStyle=css('--envelope'); ctx.beginPath(); ctx.moveTo(X(0),Y(0));
+  for(let v=0;v<=vMax;v+=2) ctx.lineTo(X(v),Y(Math.min(naOf(v),R.ne,nTop))); ctx.lineTo(X(vMax),Y(0)); ctx.closePath(); ctx.fill();
+  // aero curve and structural line
+  ctx.strokeStyle=ink; ctx.lineWidth=2; ctx.beginPath(); let first=true;
+  for(let v=0;v<=Math.min(R.Vc,vMax);v+=1){ const y=Y(Math.min(naOf(v),nTop)); first?ctx.moveTo(X(v),y):ctx.lineTo(X(v),y); first=false; } ctx.stroke();
+  ctx.lineWidth=1; ctx.setLineDash([2,3]); ctx.beginPath(); first=true;
+  for(let v=R.Vc;v<=vMax;v+=1){ const nn=naOf(v); if(nn>nTop) break; const y=Y(nn); first?ctx.moveTo(X(v),y):ctx.lineTo(X(v),y); first=false; } ctx.stroke(); ctx.setLineDash([]);
+  ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(X(Math.min(R.Vc,vMax)),Y(R.ne)); ctx.lineTo(X(vMax),Y(R.ne)); ctx.stroke();
+  ctx.strokeStyle=bad; ctx.lineWidth=1.3; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(X(0),Y(NPILOT)); ctx.lineTo(X(vMax),Y(NPILOT)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.textAlign='left'; halo(ctx,`pilot ~${NPILOT} g`,X(4),Y(NPILOT)-5,bad);
+  halo(ctx,`structural ${R.ne.toFixed(2)} g`,X(vMax)-(small?96:118),Y(R.ne)+fs+3,ink2);
+  if(R.Vc<vMax){ ctx.strokeStyle=ink2; ctx.lineWidth=1; ctx.setLineDash([4,3]); ctx.beginPath(); ctx.moveTo(X(R.Vc),Y(0)); ctx.lineTo(X(R.Vc),Y(R.ne)); ctx.stroke(); ctx.setLineDash([]);
+    halo(ctx,`V* ${fmt(R.Vc,1)} m/s`,X(R.Vc)+4,Y(0.4),ink2);
+    ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(X(R.Vc),Y(R.ne),4,0,7); ctx.fill(); }
+  // reference segments from the slides (fixed, 20 t reference)
+  const ref=[[240,4,'pop-up (slide, 20 t)'],[180,5,'pull-down (slide, 20 t)']];
+  ref.forEach(([v,n,t])=>{ctx.strokeStyle=ink2; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(X(v),Y(n),4.5,0,7); ctx.stroke(); halo(ctx,t,X(v)+7,Y(n)+4,ink2);});
+  // current point
+  const nC=Math.min(R.n,nTop), col=ncol(R.n);
+  ctx.fillStyle=col; ctx.beginPath(); ctx.arc(X(Math.min(st.V,vMax)),Y(nC),6.5,0,7); ctx.fill();
+  { const right=st.V>(small?250:230), below=small; ctx.textAlign=right?'right':'left';
+    halo(ctx,`pull-out ${R.n.toFixed(2)} g`+(R.n>nTop?' (off scale)':''),X(Math.min(st.V,vMax))+(right?-10:10),below?Y(nC)+4:Y(nC)-8,col); }
+}
+
+// ---------------- animation (real time)
+let last=0;
+$('play').addEventListener('click',()=>{ if(!R) return; anim.on=!anim.on; $('play').textContent=anim.on?'Pause':'Play';
+  if(anim.on){ const T=timeline(); if(anim.t===null||anim.t>=T.total) anim.t=0; last=0; requestAnimationFrame(tick);} });
+function tick(ts){ if(!anim.on) return; const T=timeline(); const dt=last?(ts-last)/1000:0; last=ts; anim.t=Math.min(T.total,anim.t+dt);
+  $('scrub').value=Math.round(1000*anim.t/T.total); draw(); if(anim.t>=T.total){anim.on=false; $('play').textContent='Play'; return;} requestAnimationFrame(tick); }
+$('scrub').addEventListener('input',e=>{ if(!R) return; anim.t=timeline().total*e.target.value/1000; draw(); });
+const redraw=()=>{draw(); drawVn();};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
+new ResizeObserver(()=>{A.resize(); draw();}).observe(A.cv);
+new ResizeObserver(()=>{B.resize(); drawVn();}).observe(B.cv);
+// ---------------- init: the slide-5 pull-out
+Object.keys(st).forEach(k=>setters[k](st[k]));
+update();
+window.__pullup={solve,stateAt,timeline};
+})();
+</script>
+</html>

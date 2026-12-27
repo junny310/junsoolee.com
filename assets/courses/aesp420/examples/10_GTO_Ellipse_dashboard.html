@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elliptical Orbit Lab: GTO, ISS, GPS and GEO</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --on-accent:#FFFFFF;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --tarmac:#5B6370; --paint:#FFFFFF; --sky:#F8FAFC;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark; --on-accent:#0D1219;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --tarmac:#3A424E; --paint:#D9DEE6; --sky:#0A0F15;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark; --on-accent:#0D1219;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --tarmac:#3A424E; --paint:#D9DEE6; --sky:#0A0F15;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.timebar output{font:12px var(--mono);min-width:92px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 12px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.ro.wide{grid-column:1/-1}
+.nt{text-transform:none}
+@media (max-width:600px){.canvasbox{aspect-ratio:10/11}}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right;white-space:nowrap;padding-left:8px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+ul.notice{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink)} ul.notice li{margin-bottom:5px}
+.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line)}
+.vw{background:var(--panel);min-width:0;padding:8px 10px 8px}
+.vw.full{grid-column:1/-1}
+.vw h3{font:600 14px/1.3 var(--body);margin:0 0 4px}
+.vw .cb{position:relative;background:var(--space);border-radius:6px;overflow:hidden}
+.vw .cb.r43{aspect-ratio:4/3}.vw .cb.r11{aspect-ratio:1/1}.vw .cb.r31{aspect-ratio:3/1}.vw .cb.r21{aspect-ratio:2/1}
+.keyl{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12px;color:var(--ink2);margin-top:5px}
+.keyl span{display:inline-flex;align-items:center;gap:6px}
+.keyl i{display:inline-block;width:20px;height:0;border-top:2.5px solid}
+.keyl i.d{border-top-style:dashed}.keyl i.o{width:9px;height:9px;border:0;border-radius:50%}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font:11.5px/1.4 var(--mono);color:var(--ink);white-space:nowrap;display:none;z-index:2}
+.timebar output{min-width:128px}
+@media (max-width:640px){.views{grid-template-columns:minmax(0,1fr)}.vw .cb.r31{aspect-ratio:2/1}.vw .cb.r21{aspect-ratio:4/3}.timebar output{min-width:104px}}
+.readouts{background:var(--panel);gap:0}.ro{box-shadow:0 0 0 .5px var(--line)}
+.keyl em{font-style:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Elliptical Orbit Lab: GTO, ISS, GPS and GEO</h1>
+    <p class="sub">Elements, speeds and flight path angle of an elliptical orbit around the Earth from its perigee and apogee altitudes. Drag the time bar to see how the satellite rushes through perigee and lingers near apogee.</p>
+  </div>
+  <div class="units">μ = 398,600 km³/s² · R<sub>E</sub> = 6,378 km<br>altitudes above a spherical Earth</div>
+</header>
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Cases</span>
+  <button data-p="gto" aria-pressed="false">GTO, 300 km to GEO</button>
+  <button data-p="iss" aria-pressed="false">ISS (2 Nov 2026)</button>
+  <button data-p="gps" aria-pressed="false">GPS (2 Nov 2026)</button>
+  <button data-p="geo" aria-pressed="false">GEO (2 Nov 2026)</button>
+  <button data-p="mol" aria-pressed="false">Molniya-like</button>
+</div>
+<div class="main">
+  <section class="stage" aria-label="Views and results">
+    <div class="views">
+      <div class="vw full"><h3>Orbit to scale</h3><div class="cb r21"><canvas id="orb" role="img" aria-label="Orbit drawn to scale around the Earth with the satellite, its velocity vector and equal-time marks."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>orbit</em></span><span><i class="o" style="background:var(--earth)"></i><em>12 equal time steps</em></span><span><i class="" style="border-color:var(--good)"></i><em>velocity</em></span><span><i class="d" style="border-color:var(--ink2)"></i><em>local horizontal</em></span></div></div>
+      <div class="vw "><h3>Speed over one period</h3><div class="cb r43"><canvas id="spd" role="img" aria-label="Speed, radial speed and transverse speed versus time since perigee."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>speed v</em></span><span><i class="" style="border-color:var(--earth)"></i><em>transverse v<sub>⊥</sub></em></span><span><i class="d" style="border-color:var(--lp)"></i><em>radial v<sub>r</sub></em></span></div></div>
+      <div class="vw "><h3>Flight path angle</h3><div class="cb r43"><canvas id="gam" role="img" aria-label="Flight path angle versus true anomaly with its maximum marked."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>flight path angle γ</em></span></div></div>
+    </div>
+    <div class="timebar">
+      <button id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time since perigee">
+      <output id="tnow" for="scrub" aria-live="off"></output>
+    </div>
+    <div class="readouts">
+      <div class="ro"><div class="k">Eccentricity e</div><div class="v" id="r-e">&nbsp;</div><div class="n" id="r-en">&nbsp;</div></div>
+      <div class="ro"><div class="k">Semi-major axis a</div><div class="v" id="r-a">&nbsp;</div><div class="n" id="r-an">&nbsp;</div></div>
+      <div class="ro"><div class="k">Period T</div><div class="v" id="r-T">&nbsp;</div><div class="n" id="r-Tn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Angular momentum h</div><div class="v" id="r-h">&nbsp;</div><div class="n" id="r-hn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Specific energy ε</div><div class="v" id="r-eps">&nbsp;</div><div class="n" id="r-epsn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Speed at perigee</div><div class="v" id="r-vp">&nbsp;</div><div class="n" id="r-vpn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Speed at apogee</div><div class="v" id="r-va">&nbsp;</div><div class="n" id="r-van">&nbsp;</div></div>
+      <div class="ro"><div class="k">Largest γ</div><div class="v" id="r-gm">&nbsp;</div><div class="n" id="r-gmn">&nbsp;</div></div>
+      <div class="ro"><div class="k">True anomaly θ now</div><div class="v" id="r-th">&nbsp;</div><div class="n" id="r-thn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Radius r now</div><div class="v" id="r-r">&nbsp;</div><div class="n" id="r-rn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Speed now</div><div class="v" id="r-v">&nbsp;</div><div class="n" id="r-vn">&nbsp;</div></div>
+      <div class="ro"><div class="k">γ now</div><div class="v" id="r-g">&nbsp;</div><div class="n" id="r-gn">&nbsp;</div></div>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Orbit</h2>
+      <div class="field" data-dec="1"><label for="hp">Perigee altitude (km)</label><input type="number" id="hp-n" min="150" max="40000" step="any" value="300" aria-label="Perigee altitude (km), value"><input type="range" id="hp" min="150" max="40000" step="1" value="300"></div>
+      <div class="field" data-dec="1"><label for="ha">Apogee altitude (km)</label><input type="number" id="ha-n" min="150" max="60000" step="any" value="35786" aria-label="Apogee altitude (km), value"><input type="range" id="ha" min="150" max="60000" step="1" value="35786"><div class="hint">If the apogee is set below the perigee, the two are swapped.</div></div>
+<table class="ctable" aria-label="Deck numbers for the GTO"><tr><td>e</td><td>0.7265</td></tr><tr><td>T</td><td>10.55 h</td></tr><tr><td>v at perigee, apogee</td><td>10.152, 1.608 km/s</td></tr><tr><td>v, γ at θ = 90°</td><td>7.268 km/s, 36.0°</td></tr><tr><td>largest γ</td><td>46.6° at θ = 136.6°</td></tr></table><p class="note">These values are for the first case. They do not change with the sliders.</p>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <ul class="notice">
+        <li>The blue marks are equally spaced in <b>time</b>. They crowd near apogee, because r²θ̇ = h is constant (equal areas in equal times).</li>
+        <li>The perigee speed of the GTO is above the circular speed there and the apogee speed is below it. For the example the difference at the apogee, 3.075 − 1.608 = 1.47 km/s, is what the apogee burn has to supply without a plane change.</li>
+        <li>The largest flight path angle occurs where cos θ = −e, which is the end of the minor axis, and sin γ there equals e.</li>
+        <li>The ISS, GPS and GEO orbits have a very small e, so the circular-orbit formulas are accurate for them.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+<p class="foot">Model: two-body motion, no drag or J2. e = (r<sub>a</sub> − r<sub>p</sub>)/(r<sub>a</sub> + r<sub>p</sub>), h = √(μ r<sub>p</sub>(1 + e)), T = 2π√(a³/μ), v<sub>r</sub> = (μ/h) e sin θ, v<sub>⊥</sub> = h/r, tan γ = v<sub>r</sub>/v<sub>⊥</sub>. Time from Kepler’s equation M = E − e sin E. The ISS, GPS and GEO cases use the mean motion and eccentricity of 2 November 2026 from the example deck. The Molniya-like case is representative. Companion to the AESP 420 example on the GTO as an elliptical orbit.</p>
+</div>
+<script>
+(()=>{
+"use strict";
+const PRESETS={"gto": {"hp": 300, "ha": 35786}, "iss": {"hp": 414.5, "ha": 424.2}, "gps": {"hp": 19873.6, "ha": 20493.1}, "geo": {"hp": 35775.9, "ha": 35798.1}, "mol": {"hp": 600, "ha": 39750}};
+const OPT={"play": "Play", "dur": 14, "tau0": 0.1};
+// ---------------- shared helpers (controls, time bar, plots)
+const $=id=>document.getElementById(id);
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','\u2212');
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const put=(id,v,n)=>{$('r-'+id).innerHTML=v; if(n!==undefined) $('r-'+id+'n').innerHTML=n;};
+const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+const lin=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+const st={}, FLD={}; let M=null, tau=1, playing=false, lastTs=0;
+document.querySelectorAll('.field').forEach(f=>{ const n=f.querySelector('input[type=number]'), r=f.querySelector('input[type=range]'), id=r.id, dec=+f.dataset.dec;
+  const set=v=>{v=+v; if(!isFinite(v)) v=st[id]; v=Math.min(+n.max,Math.max(+n.min,v)); if(id==='Az') v=+r.step*Math.round(v/+r.step); st[id]=v; r.value=v; n.value=v.toFixed(dec);};
+  FLD[id]=set; set(n.value);
+  r.addEventListener('input',()=>{set(r.value); noPreset(); update();});
+  n.addEventListener('change',()=>{ if(n.value.trim()!=='') set(n.value); else set(st[id]); noPreset(); update();}); });
+const PB=document.querySelectorAll('.presets button');
+function noPreset(){PB.forEach(b=>b.setAttribute('aria-pressed','false'));}
+PB.forEach(b=>b.addEventListener('click',()=>{ stop(); const p=PRESETS[b.dataset.p]; Object.keys(p).forEach(k=>FLD[k](p[k])); update(); PB.forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); }));
+function update(){ M=solve(st); if(OPT.sweep){const w=OPT.sweep; tau=Math.min(1,Math.max(0,(st[w.f]-w.a)/(w.b-w.a)));} show(M); frame(); }
+function frame(){ if(!M) return; $('scrub').value=Math.round(1000*tau); $('tnow').textContent=tlabel(M,tau); draw(M,tau); }
+function setTau(t){ tau=t; if(OPT.sweep){const w=OPT.sweep; FLD[w.f](w.a+(w.b-w.a)*t); noPreset(); update();} else frame(); }
+function stop(){playing=false; $('play').textContent=OPT.play;}
+$('play').addEventListener('click',()=>{ if(playing){stop();return;} if(tau>=0.999) setTau(0); playing=true; lastTs=0; $('play').textContent='Pause'; requestAnimationFrame(tick); });
+function tick(ts){ if(!playing) return; const dt=lastTs?Math.min(0.1,(ts-lastTs)/1000):0; lastTs=ts; const t=Math.min(1,tau+dt/OPT.dur); setTau(t); if(t>=1){stop();return;} requestAnimationFrame(tick); }
+$('scrub').addEventListener('input',e=>{stop(); setTau(e.target.value/1000);});
+// ---------------- canvases
+const CV={};
+document.querySelectorAll('.cb canvas').forEach(c=>{ CV[c.id]={c,g:c.getContext('2d'),W:0,H:0}; const t=document.createElement('div'); t.className='tip'; c.parentNode.appendChild(t); CV[c.id].tip=t;
+  c.addEventListener('pointermove',e=>hover(c.id,e)); c.addEventListener('pointerleave',()=>{t.style.display='none'; if(CV[c.id].hv){CV[c.id].hv=null; frame();}}); });
+function size(){ const d=window.devicePixelRatio||1; for(const k in CV){const q=CV[k], r=q.c.getBoundingClientRect(); q.W=r.width; q.H=r.height; q.c.width=Math.round(r.width*d); q.c.height=Math.round(r.height*d); q.d=d;} frame(); }
+function begin(id){ const q=CV[id], g=q.g; g.setTransform(q.d,0,0,q.d,0,0); g.clearRect(0,0,q.W,q.H); g.font=`${q.W<420?11:12}px ${css('--body')}`; g.lineJoin='round'; g.textAlign='left'; return q; }
+const nice=(range,n)=>{const raw=range/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p; return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;};
+const sup=e=>'10'+String(e).split('').map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻').join('');
+const tick10=(v,s)=>{const d=Math.max(0,-Math.floor(Math.log10(s)+1e-9)); return fmt(Math.abs(v)<1e-12?0:v,d);};
+function tools(q,X,Y){ const g=q.g; const T={q,g,X,Y,W:q.W,H:q.H,
+  line(p,c,w=2,dash=[]){g.strokeStyle=css(c);g.lineWidth=w;g.setLineDash(dash);g.beginPath();let on=false;for(const a of p){if(!a||!isFinite(a[1])){on=false;continue;}const x=X(a[0]),y=Y(a[1]);on?g.lineTo(x,y):g.moveTo(x,y);on=true;}g.stroke();g.setLineDash([]);},
+  poly(p,c,al=1){g.globalAlpha=al;g.fillStyle=css(c);g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(a[0]),Y(a[1])):g.moveTo(X(a[0]),Y(a[1])));g.closePath();g.fill();g.globalAlpha=1;},
+  dot(x,y,c,r=4.5){g.fillStyle=css(c);g.beginPath();g.arc(X(x),Y(y),r,0,7);g.fill();g.strokeStyle=css('--space');g.lineWidth=1.5;g.stroke();},
+  disc(x,y,R,c,al=1){g.globalAlpha=al;g.fillStyle=css(c);g.beginPath();g.arc(X(x),Y(y),Math.max(2,Math.abs(X(R)-X(0))),0,7);g.fill();g.globalAlpha=1;},
+  text(s,x,y,o={}){let px=X(x)+(o.dx||0),py=Y(y)+(o.dy||0);T.ptext(s,px,py,o);},
+  ptext(s,px,py,o={}){g.textAlign='left';const w=g.measureText(s).width;let l=o.al==='right'?px-w:o.al==='center'?px-w/2:px;l=Math.max(3,Math.min(q.W-w-3,l));py=Math.max(12,Math.min(q.H-4,py));g.lineWidth=4;g.strokeStyle=css('--space');g.strokeText(s,l,py);g.fillStyle=css(o.c||'--ink2');g.fillText(s,l,py);},
+  arrow(x0,y0,dx,dy,c,w=2){const a=X(x0),b=Y(y0),n=Math.hypot(dx,dy);if(n<2)return;g.strokeStyle=g.fillStyle=css(c);g.lineWidth=w;const e=a+dx,f=b+dy,u=dx/n,v=dy/n;g.beginPath();g.moveTo(a,b);g.lineTo(e-u*6,f-v*6);g.stroke();g.beginPath();g.moveTo(e,f);g.lineTo(e-u*9-v*4,f-v*9+u*4);g.lineTo(e-u*9+v*4,f-v*9-u*4);g.closePath();g.fill();}};
+  return T; }
+// equal-scale drawing that contains the box [x0,x1] x [y0,y1]
+function scene(id,x0,x1,y0,y1,pad=16){ const q=begin(id), k=Math.min((q.W-2*pad)/(x1-x0),(q.H-2*pad)/(y1-y0)), cx=(x0+x1)/2, cy=(y0+y1)/2;
+  const T=tools(q,x=>q.W/2+(x-cx)*k,y=>q.H/2-(y-cy)*k); T.k=k; return T; }
+// x-y plot. o={x:[a,b],y:[a,b],xl,yl,curves:[{n,p,c,w,dash,u,d}],bands:[[x0,x1,color]],logx,logy}
+function plot(id,o){ const q=begin(id), g=q.g, sm=q.W<420, L=sm?48:56, R=14, Tt=26, B=38, x0=o.x[0],x1=o.x[1],y0=o.y[0],y1=o.y[1];
+  const lx=o.logx?Math.log10:v=>v, ly=o.logy?v=>Math.log10(Math.max(v,1e-30)):v=>v;
+  const X=v=>L+(lx(v)-lx(x0))/(lx(x1)-lx(x0))*(q.W-L-R), Y=v=>q.H-B-(ly(v)-ly(y0))/(ly(y1)-ly(y0))*(q.H-B-Tt), T=tools(q,X,Y);
+  (o.bands||[]).forEach(b=>{g.globalAlpha=b[3]||0.12;g.fillStyle=css(b[2]);g.fillRect(X(b[0]),Tt,X(b[1])-X(b[0]),q.H-B-Tt);g.globalAlpha=1;});
+  const ticks=(a,b,log,n)=>{ if(log){const r=[];for(let e=Math.ceil(Math.log10(a)-1e-9);e<=Math.log10(b)+1e-9;e++) r.push(Math.pow(10,e)); return [r,1];} const s=nice(b-a,n),r=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+s*1e-9;v+=s) r.push(v); return [r,s]; };
+  g.lineWidth=1; g.fillStyle=css('--ink2');
+  const [tx,sx]=ticks(x0,x1,o.logx,x1>=5000?(sm?3:4):sm?4:6), [ty,sy]=ticks(y0,y1,o.logy,5);
+  g.strokeStyle=css('--grid'); g.beginPath();
+  g.textAlign='center'; tx.forEach(v=>{g.moveTo(X(v),Tt);g.lineTo(X(v),q.H-B);{const s=o.logx?sup(Math.round(Math.log10(v))):tick10(v,sx);g.fillText(s,Math.min(X(v),q.W-3-g.measureText(s).width/2),q.H-B+14);}});
+  g.textAlign='right'; ty.forEach(v=>{g.moveTo(L,Y(v));g.lineTo(q.W-R,Y(v));g.fillText(o.logy?sup(Math.round(Math.log10(v))):tick10(v,sy),L-5,Y(v)+4);}); g.stroke();
+  g.strokeStyle=css('--ink2'); g.beginPath(); g.moveTo(L,Tt); g.lineTo(L,q.H-B); g.lineTo(q.W-R,q.H-B); g.stroke();
+  g.textAlign='center'; g.fillText(o.xl,(L+q.W-R)/2,q.H-6); g.textAlign='left'; g.fillText(o.yl,4,13);
+  g.save(); g.beginPath(); g.rect(L,Tt-3,q.W-L-R+3,q.H-B-Tt+4); g.clip(); o.curves.forEach(c=>T.line(c.p,c.c,c.w||2.2,c.dash||[])); g.restore();
+  T.vline=(v,c,s,o2={})=>{T.line([[v,y0],[v,y1]],c,1.3,[4,3]); if(s) T.ptext(s,X(v)+(o2.al==='right'?-4:4),Tt+(o2.dy||12),o2);};
+  T.hline=(v,c,s,o2={})=>{T.line([[x0,v],[x1,v]],c,1.3,[4,3]); if(s) T.ptext(s,o2.al==='right'?q.W-R-2:L+5,Y(v)+(o2.dy||-5),o2);};
+  q.pl={o,X,x0,x1,L,R}; q.after=()=>{ if(q.hv!=null){g.strokeStyle=css('--ink2');g.lineWidth=1;g.beginPath();g.moveTo(X(q.hv),Tt);g.lineTo(X(q.hv),q.H-B);g.stroke();} };
+  q.after(); return T; }
+function interp(p,x){ for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i]; if(!a||!b||!isFinite(a[1])||!isFinite(b[1])) continue; if((x-a[0])*(x-b[0])<=0&&a[0]!==b[0]) return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);} return null; }
+function hover(id,e){ const q=CV[id]; if(!q.pl) return; const r=q.c.getBoundingClientRect(), px=e.clientX-r.left, P=q.pl, o=P.o; let f=(px-P.L)/(q.W-P.L-P.R); if(f<0||f>1){q.tip.style.display='none';return;}
+  const x=o.logx?Math.pow(10,Math.log10(P.x0)+f*(Math.log10(P.x1)-Math.log10(P.x0))):P.x0+f*(P.x1-P.x0); q.hv=x; frame();
+  const rows=o.curves.filter(c=>c.n).map(c=>{const v=interp(c.p,x); return v===null?null:`${c.n} ${fmt(v,c.d??2)}`;}).filter(Boolean);
+  if(!rows.length){q.tip.style.display='none';return;}
+  q.tip.innerHTML=`${o.xl} ${fmt(x,o.xd??2)}<br>`+rows.join('<br>'); q.tip.style.display='block'; const w=q.tip.offsetWidth; q.tip.style.left=Math.max(2,Math.min(q.W-w-2,px+10))+'px'; q.tip.style.top='22px'; }
+function start(){ PB[0]&&Object.keys(PRESETS[PB[0].dataset.p]).forEach(k=>FLD[k](PRESETS[PB[0].dataset.p][k])); if(OPT.tau0!=null) tau=OPT.tau0; update(); PB[0]&&PB[0].setAttribute('aria-pressed','true'); new ResizeObserver(size).observe(document.querySelector('.views')); matchMedia('(prefers-color-scheme: dark)').addEventListener('change',frame); size(); }
+
+// ---------------- model and drawing for this example
+
+const MU=398600, RE=6378, D=180/Math.PI;
+function kep(Mm,e){let E=e>0.8?Math.PI:Mm; for(let i=0;i<60;i++){const d=(E-e*Math.sin(E)-Mm)/(1-e*Math.cos(E)); E-=d; if(Math.abs(d)<1e-13) break;} return E;}
+function solve(p){ const rp=RE+Math.min(p.hp,p.ha), ra=RE+Math.max(p.hp,p.ha), e=(ra-rp)/(ra+rp), a=(ra+rp)/2, h=Math.sqrt(MU*rp*(1+e)), T=2*Math.PI*Math.sqrt(a**3/MU);
+  const atTh=th=>{const r=h*h/MU/(1+e*Math.cos(th)), vr=MU/h*e*Math.sin(th), vt=h/r; return {th,r,vr,vt,v:Math.hypot(vr,vt),g:Math.atan2(vr,vt)};};
+  const tOf=th=>{const E=2*Math.atan2(Math.sqrt(1-e)*Math.sin(th/2),Math.sqrt(1+e)*Math.cos(th/2)); return (E-e*Math.sin(E))/(2*Math.PI)*T;};
+  const at=f=>{const E=kep(2*Math.PI*f,e), th=2*Math.atan2(Math.sqrt(1+e)*Math.sin(E/2),Math.sqrt(1-e)*Math.cos(E/2)); return atTh(th<-1e-12?th+2*Math.PI:th);};
+  const thm=Math.acos(-e);
+  return {rp,ra,e,a,h,T,en:-MU/2/a,vp:h/rp,va:h/ra,atTh,at,tOf,thm,gm:atTh(thm).g,tm:tOf(thm),vcp:Math.sqrt(MU/rp),vca:Math.sqrt(MU/ra)}; }
+const hms=s=>s<7200?fmt(s/60,1)+' min':fmt(s/3600,2)+' h';
+function tlabel(m,f){return 't = '+hms(f*m.T);}
+function show(m){ put('e',m.e.toFixed(m.e<0.01?5:4),m.e<0.02?'nearly circular':''); put('a',fmt(m.a,0)+' km','half the sum of the apsis radii'); put('T',hms(m.T),fmt(m.T,0)+' s'); put('h',fmt(m.h,0)+' km²/s',''); put('eps',fmt(m.en,3)+' km²/s²','−μ/(2a)');
+  put('vp',fmt(m.vp,3)+' km/s','circular there '+fmt(m.vcp,3)); put('va',fmt(m.va,3)+' km/s','circular there '+fmt(m.vca,3)); put('gm',fmt(m.gm*D,m.gm<0.02?3:1)+'°',m.gm<1e-9?'zero everywhere, circular orbit':`at θ = ${fmt(m.thm*D,1)}°, t = ${hms(m.tm)}`); }
+function draw(m,f){ const s=m.at(f); put('th',fmt(s.th*D,1)+'°',fmt(f*100,1)+' % of the period'); put('r',fmt(s.r,0)+' km','altitude '+fmt(s.r-RE,0)+' km'); put('v',fmt(s.v,3)+' km/s',`v<sub>r</sub> ${fmt(s.vr,3)}, v<sub>⊥</sub> ${fmt(s.vt,3)}`); put('g',fmt(s.g*D,Math.abs(m.gm)<0.02?3:1)+'°',s.g>1e-9?'moving outward':s.g<-1e-9?'moving inward':'at an apsis');
+  const b=m.a*Math.sqrt(1-m.e*m.e), Q=scene('orb',-m.ra*1.06,m.rp*1.35,-b*1.12,b*1.12,18), xy=q=>[q.r*Math.cos(q.th),q.r*Math.sin(q.th)];
+  Q.line([[-m.ra,0],[m.rp,0]],'--line',1); Q.disc(0,0,RE,'--earth',0.35);
+  Q.line(lin(0,360,360).map(d=>xy(m.atTh(d/D))),'--accent',2.2);
+  for(let i=0;i<12;i++){const q=xy(m.at(i/12)); Q.dot(q[0],q[1],'--earth',3.5);}
+  Q.text('Earth',0,0,{al:'center',dy:4,c:'--ink'}); Q.text('perigee',m.rp,0,{dx:8,dy:-6}); Q.text('apogee',-m.ra,0,{dx:8,dy:-6});
+  const q=xy(s), er=[Math.cos(s.th),Math.sin(s.th)], et=[-er[1],er[0]], sc=Math.min(90,Q.W*0.16)/m.vp, vx=s.vr*er[0]+s.vt*et[0], vy=s.vr*er[1]+s.vt*et[1];
+  Q.line([[0,0],q],'--ink2',1); Q.line([[q[0]-et[0]*46/Q.k,q[1]-et[1]*46/Q.k],[q[0]+et[0]*46/Q.k,q[1]+et[1]*46/Q.k]],'--ink2',1.2,[4,3]);
+  Q.arrow(q[0],q[1],vx*sc,-vy*sc,'--good',2.5); Q.dot(q[0],q[1],'--accent',6);
+  const h=m.T/3600, L=lin(0,1,200).map(x=>[x*h,m.at(x)]), mx=m.vp*1.12, mn=Math.min(0,-m.at(0.02).vr, ...L.map(z=>z[1].vr))*1.15-0.02*mx;
+  const A=plot('spd',{x:[0,h],y:[mn,mx],xl:'time since perigee (h)',yl:'speed (km/s)',xd:2,curves:[{n:'v',p:L.map(z=>[z[0],z[1].v]),c:'--accent',d:3},{n:'v perp',p:L.map(z=>[z[0],z[1].vt]),c:'--earth',w:1.6,d:3},{n:'v r',p:L.map(z=>[z[0],z[1].vr]),c:'--lp',w:1.6,dash:[6,4],d:3}]});
+  A.dot(f*h,s.v,'--accent'); A.dot(f*h,s.vt,'--earth',3.5); A.dot(f*h,s.vr,'--lp',3.5);
+  const gm=Math.max(m.gm*D*1.2,0.01), dg=gm<1?4:1, B=plot('gam',{x:[0,360],y:[-gm,gm],xl:'true anomaly θ (deg)',yl:'γ (deg)',xd:0,curves:[{n:'γ',p:lin(0,360,240).map(d=>[d,m.atTh(d/D).g*D]),c:'--accent',d:dg}]});
+  B.dot(m.thm*D,m.gm*D,'--ink2',4); B.text(`max ${fmt(m.gm*D,gm<1?3:1)}° at ${fmt(m.thm*D,1)}°`,m.thm*D,m.gm*D,{dy:-9,al:'center'}); B.dot(s.th*D,s.g*D,'--accent'); }
+
+start();
+window.__lab={solve,st,get M(){return M;}};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading a Two-Line Element Set</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --gridstrong:rgba(40,52,70,0.14); --onaccent:#FFFFFF;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --gridstrong:rgba(200,215,235,0.13); --onaccent:#141B24;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --gridstrong:rgba(200,215,235,0.13); --onaccent:#141B24;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:2/1.08;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 12px var(--body);background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px;max-width:calc(100% - 20px)}
+.readouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0;background:var(--panel);border-top:1px solid var(--line);overflow:hidden}
+.ro{background:var(--panel);padding:9px 12px;min-width:0;box-shadow:1px 0 0 var(--line),0 1px 0 var(--line)}
+.ro .k{font:600 11px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .k .sym{font-style:italic;letter-spacing:0}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable th{font:600 12px var(--mono);color:var(--ink2);text-align:right;padding:2px 0;border-bottom:1px solid var(--line)}
+.ctable th:first-child{text-align:left}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft);text-align:right} .ctable td:first-child{text-align:left}
+.ctable tr.cur td{color:var(--accent);font-weight:500}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+aside,.card,.stage,.leftcol{min-width:0}
+.leftcol{display:flex;flex-direction:column;gap:14px}
+.stage>.legend{position:static;display:block;max-width:none;border-radius:0;border-top:1px solid var(--line);background:var(--panel);padding:5px 12px}
+.tlecard .anat{font-size:13px}
+.tlecard textarea{font-size:13px}
+.banner{background:color-mix(in srgb,var(--warn) 12%,var(--panel));border:1px solid var(--warn);border-radius:8px;padding:8px 12px;margin:0 0 12px;color:var(--ink)}
+.lbl{display:block;font-weight:500;margin-bottom:4px}
+textarea{width:100%;font:12px/1.5 var(--mono);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);resize:vertical;white-space:pre;overflow-x:auto}
+textarea:focus-visible,.fld:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.errtxt{color:var(--bad)}
+.scrollhint{display:none;margin:2px 0 0}
+@media (max-width:760px){.scrollhint{display:block}}
+.anat{font:12px/1.9 var(--mono);white-space:pre;overflow-x:auto;background:var(--ground);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin-top:8px}
+.aline{white-space:pre}
+.ruler{color:var(--ink2)}
+.fld{border-radius:3px;cursor:help;color:var(--ink)}
+.g0{background:color-mix(in srgb,var(--moon) 22%,transparent)} .g1{background:color-mix(in srgb,var(--earth) 26%,transparent)}
+.g2{background:color-mix(in srgb,var(--good) 26%,transparent)} .g3{background:color-mix(in srgb,var(--accent) 26%,transparent)}
+.g4{background:color-mix(in srgb,var(--warn) 30%,transparent)} .g5{background:color-mix(in srgb,#7B4FB0 30%,transparent)}
+.g6{background:color-mix(in srgb,var(--lp) 26%,transparent)}
+.fld.on{outline:2px solid var(--ink);outline-offset:0}
+.fld.badck{background:var(--bad);color:var(--onaccent)}
+.explain{font-size:12.5px;color:var(--ink);background:var(--soft);border-radius:6px;padding:6px 9px;margin-top:8px;min-height:3.2em}
+.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+.ctable td:nth-child(2){text-align:left;padding-left:8px;font-family:var(--body)} .ctable th:nth-child(2){text-align:left;padding-left:8px}
+.ctable td:first-child{white-space:nowrap}
+.ctable tr.ftr.on td{background:var(--soft)}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Reading a Two-Line Element Set</h1>
+    <p class="sub">Paste a TLE and see every field decoded, the checksums verified, the orbit it describes, the state vector at epoch, and a two-body ground track with the next pass near Columbia, SC.</p>
+  </div>
+  <div class="units">μ = 398,600 km³/s² · R⊕ = 6,378 km<br>J₂ = 1.08263×10⁻³ · sidereal day 86,164.1 s</div>
+</header>
+
+<p class="banner" role="note"><strong>Sample, ISS-like, illustrative — not a real element set.</strong> Paste a current one from celestrak.org (GP data → Space Stations) into the TLE box below the map.</p>
+
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Examples</span>
+  <button id="p-sample" data-p="sample">Sample TLE, 3.2 orbits</button>
+  <button id="p-j2" data-p="j2">Sample + J2 drift</button>
+  <button id="p-day" data-p="day">16 orbits (about a day)</button>
+  <button id="p-bad" data-p="bad">Typo: bad checksum</button>
+</div>
+
+<div class="main">
+  <div class="leftcol">
+  <section class="stage" aria-label="Ground track">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Equirectangular latitude-longitude map with the satellite ground track, the epoch point, Columbia SC and a 2,000 km circle around it."></canvas>
+    </div>
+    <div class="legend" id="legend">&nbsp;</div>
+    <div class="readouts" aria-live="polite">
+      <div class="ro"><div class="k">Checksums</div><div class="v" id="r-ck"><span class="pill neutral">—</span></div><div class="n" id="r-ckn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Semimajor axis <span class="sym">a</span></div><div class="v" id="r-a">—</div><div class="n" id="r-an">&nbsp;</div></div>
+      <div class="ro"><div class="k">Perigee / apogee alt.</div><div class="v" id="r-pa">—</div><div class="n">above R⊕ = 6,378 km</div></div>
+      <div class="ro"><div class="k">Period <span class="sym">T</span></div><div class="v" id="r-T">—</div><div class="n" id="r-Tn">&nbsp;</div></div>
+      <div class="ro"><div class="k">At epoch <span class="sym">E, θ</span></div><div class="v" id="r-th">—</div><div class="n" id="r-thn">&nbsp;</div></div>
+      <div class="ro"><div class="k">|r|, |v| at epoch</div><div class="v" id="r-rv">—</div><div class="n" id="r-rvn">&nbsp;</div></div>
+      <div class="ro"><div class="k">J₂ drift of <span class="sym">Ω, ω</span></div><div class="v" id="r-j2">—</div><div class="n" id="r-j2n">&nbsp;</div></div>
+      <div class="ro"><div class="k">Next near Columbia</div><div class="v" id="r-pass">—</div><div class="n" id="r-passn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Closest ground distance</div><div class="v" id="r-dmin">—</div><div class="n" id="r-dminn">&nbsp;</div></div>
+    </div>
+  </section>
+    <div class="card tlecard">
+      <h2>TLE <span class="pill warn" style="letter-spacing:0;text-transform:none">sample</span></h2>
+      <label for="tle" class="lbl">Paste two lines (a name line above them is fine)</label>
+      <textarea id="tle" spellcheck="false" rows="3" aria-describedby="tle-msg"></textarea>
+      <p class="note scrollhint">Each line is 69 characters: scroll sideways →</p>
+      <p class="note" id="tle-msg">&nbsp;</p>
+      <div class="anat" id="anat" aria-label="Line-by-line anatomy. Tab to a field to see what it means."></div>
+      <div class="explain" id="explain" aria-live="polite">Hover over or tab to a coloured field to see what it is.</div>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h2>Propagation</h2>
+      <div class="field"><label for="orb">Ground track length (orbits)</label><input type="number" id="orb-n" step="0.1" min="1" max="16" aria-label="Number of orbits value"><input type="range" id="orb" min="1" max="16" step="0.1"></div>
+      <div class="seg" role="group" aria-label="Perturbation model">
+        <button id="m-2b" aria-pressed="true">Two-body only</button>
+        <button id="m-j2" aria-pressed="false">+ J2 secular drift</button>
+      </div>
+      <p class="note">Two-body: Kepler's equation from the epoch mean anomaly, Earth turning underneath at 360° per sidereal day. J2 adds the secular drift of Ω and ω (Curtis ch. 4, effects of Earth's oblateness); M still advances at the TLE mean motion.</p>
+    </div>
+    <div class="card">
+      <h2>Decoded fields</h2>
+      <table class="ctable" id="ftab" aria-label="Decoded TLE fields"></table>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <p class="note">Every number in a TLE sits in fixed columns, several with an implied decimal point (eccentricity, B*) and a compact exponent. Mean motion alone gives the size of the orbit. The ground track steps west by about 23° per orbit because the Earth turns under it. TLE elements are SGP4 “mean” elements, so this two-body picture drifts: J2 alone turns the ISS's orbit plane by about −5° per day. For real tracking use SGP4 with a fresh element set.</p>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: two-body Kepler propagation from the TLE's mean elements treated as osculating elements; TEME treated as inertial; spherical Earth (geocentric latitude); Greenwich sidereal time from Curtis ch. 5 with UT1 ≈ UTC. "Near Columbia" means the sub-satellite point is within 2,000 km of 34.0° N, 81.0° W (about 2° elevation for a 413 km orbit; rough, ignores daylight and weather). Companion to the AESP 420 lecture on orbit determination (11/12). The default element set is a SAMPLE made for class, not a real TLE.</p>
+</div>
+
+<script>
+(()=>{
+const MU=398600, RE=6378, J2=1.08263e-3, WE=2*Math.PI/86164.1, D2R=Math.PI/180;
+const SITE={lat:34.0,lon:-81.0,name:'Columbia, SC'}, RANGE=2000, SEARCH_H=48;
+const SAMPLE='1 25544U 98067A   26315.50000000  .00016717  00000-0  30375-3 0  9995\n2 25544  51.6400 200.0000 0005123  85.3000 274.8000 15.50000000582341';
+const BAD=SAMPLE.replace('51.6400','51.6500');
+// ---------------- field map (1-indexed inclusive columns)
+const FIELDS=[
+ {l:1,c:[1,1],k:'ln1',n:'Line number',x:'Always 1 on the first line.',g:0},
+ {l:1,c:[3,7],k:'sat',n:'NORAD catalogue number',x:'Satellite catalogue number (25544 is the ISS). Must match on both lines.',g:1},
+ {l:1,c:[8,8],k:'cls',n:'Classification',x:'U = unclassified.',g:0},
+ {l:1,c:[10,17],k:'intl',n:'International designator',x:'Launch year (98), launch number of that year (067), piece (A).',g:2},
+ {l:1,c:[19,20],k:'epy',n:'Epoch year',x:'Last two digits of the year: 57–99 → 1957–1999, 00–56 → 2000–2056.',g:3},
+ {l:1,c:[21,32],k:'epd',n:'Epoch day of year',x:'Day of the year and fraction of a day (UTC). 1.0 = 1 January 00:00. The elements describe the orbit at this instant.',g:3},
+ {l:1,c:[34,43],k:'nd',n:'ṅ/2 (rev/day²)',x:'First time derivative of mean motion divided by 2. Shows the orbit decaying by drag; SGP4 itself does not use it.',g:4},
+ {l:1,c:[45,52],k:'ndd',n:'n̈/6 (rev/day³)',x:'Second derivative of mean motion divided by 6, in compact exponent form (usually zero).',g:4},
+ {l:1,c:[54,61],k:'bs',n:'B* drag term (1/R⊕)',x:'SGP4 drag coefficient. Implied decimal point and exponent: " 30375-3" means +0.30375×10⁻³.',g:5},
+ {l:1,c:[63,63],k:'eph',n:'Ephemeris type',x:'Always 0 in distributed element sets (SGP4).',g:0},
+ {l:1,c:[65,68],k:'els',n:'Element set number',x:'Counter that increases each time a new set is issued.',g:0},
+ {l:1,c:[69,69],k:'ck1',n:'Checksum, line 1',x:'Sum of all digits in columns 1–68 (each minus sign counts 1), modulo 10. Catches typos.',g:6},
+ {l:2,c:[1,1],k:'ln2',n:'Line number',x:'Always 2 on the second line.',g:0},
+ {l:2,c:[3,7],k:'sat2',n:'NORAD catalogue number',x:'Same number as on line 1.',g:1},
+ {l:2,c:[9,16],k:'i',n:'Inclination i (deg)',x:'Angle between the orbit plane and the equator (TEME frame).',g:2},
+ {l:2,c:[18,25],k:'RA',n:'RAAN Ω (deg)',x:'Right ascension of the ascending node, measured from the vernal equinox direction.',g:3},
+ {l:2,c:[27,33],k:'e',n:'Eccentricity e',x:'Implied leading decimal point: "0005123" means 0.0005123.',g:4},
+ {l:2,c:[35,42],k:'w',n:'Argument of perigee ω (deg)',x:'Angle from the ascending node to perigee, in the orbit plane.',g:5},
+ {l:2,c:[44,51],k:'M',n:'Mean anomaly Mₑ (deg)',x:'Where the satellite is at epoch, as mean anomaly. Solve Kepler\'s equation for E, then θ.',g:2},
+ {l:2,c:[53,63],k:'n',n:'Mean motion n (rev/day)',x:'Revolutions per day (86,400 s). Gives a = (μ/n²)^(1/3) with n in rad/s.',g:1},
+ {l:2,c:[64,68],k:'rev',n:'Revolution number',x:'Orbits completed at epoch (wraps at 100,000).',g:0},
+ {l:2,c:[69,69],k:'ck2',n:'Checksum, line 2',x:'Sum of digits in columns 1–68 (minus = 1), modulo 10.',g:6}];
+const $=id=>document.getElementById(id);
+const cks=L=>{let s=0; for(const ch of L.slice(0,68)){ if(ch>='0'&&ch<='9') s+=+ch; else if(ch==='-') s+=1; } return s%10;};
+const sub=(L,a,b)=>L.slice(a-1,b);
+const expf=s=>{const m=parseFloat((s[0]==='-'?'-':'')+'0.'+s.slice(1,6)); return m*Math.pow(10,parseInt(s.slice(6,8),10));};
+function parse(text){
+  const lines=text.replace(/\r/g,'').split('\n').map(x=>x.replace(/\s+$/,''));
+  const L1=lines.find(x=>x.startsWith('1 ')), L2=lines.find(x=>x.startsWith('2 '));
+  const out={L1,L2,err:[]};
+  if(!L1||!L2){ out.err.push('Need a line starting with "1 " and a line starting with "2 ".'); return out; }
+  if(L1.length!==69) out.err.push(`Line 1 has ${L1.length} characters (should be 69).`);
+  if(L2.length!==69) out.err.push(`Line 2 has ${L2.length} characters (should be 69).`);
+  out.ck1=[cks(L1),+L1[68]]; out.ck2=[cks(L2),+L2[68]];
+  const yy=parseInt(sub(L1,19,20),10);
+  Object.assign(out,{sat:sub(L1,3,7).trim(),sat2:sub(L2,3,7).trim(),cls:L1[7],intl:sub(L1,10,17).trim(),yy,year:yy<57?2000+yy:1900+yy,
+    doy:parseFloat(sub(L1,21,32)),nd:parseFloat(sub(L1,34,43)),ndd:expf(sub(L1,45,52)),bs:expf(sub(L1,54,61)),eph:L1[62],els:parseInt(sub(L1,65,68),10),
+    i:parseFloat(sub(L2,9,16)),RA:parseFloat(sub(L2,18,25)),e:parseFloat('0.'+sub(L2,27,33)),w:parseFloat(sub(L2,35,42)),M:parseFloat(sub(L2,44,51)),
+    n:parseFloat(sub(L2,53,63)),rev:parseInt(sub(L2,64,68),10)});
+  if(out.sat!==out.sat2) out.err.push('Satellite numbers on the two lines differ.');
+  const ylen=(out.year%4===0&&(out.year%100!==0||out.year%400===0))?366:365;
+  if(isFinite(out.doy)&&(out.doy<1||out.doy>=ylen+1)) out.err.push(`Epoch day ${out.doy} is outside the year ${out.year} (needs 1 ≤ day < ${ylen+1}).`);
+  for(const k of ['doy','i','RA','e','w','M','n']) if(!isFinite(out[k])) out.err.push(`Could not read ${k}.`);
+  return out;
+}
+// ---------------- orbit
+function derive(P){
+  const n=P.n*2*Math.PI/86400, a=Math.cbrt(MU/(n*n)), e=P.e, p=a*(1-e*e), h=Math.sqrt(MU*p), T=2*Math.PI/n;
+  const ci=Math.cos(P.i*D2R), si=Math.sin(P.i*D2R);
+  const RAd=-1.5*n*J2*(RE/p)**2*ci, wd=-1.5*n*J2*(RE/p)**2*(2.5*si*si-2);
+  // epoch -> calendar, Curtis ch. 5 sidereal time
+  const ms=Date.UTC(P.year,0,1)+(P.doy-1)*86400000, d=new Date(ms);
+  const Y=d.getUTCFullYear(), Mo=d.getUTCMonth()+1, Dd=d.getUTCDate();
+  const J0=367*Y-Math.trunc(7*(Y+Math.trunc((Mo+9)/12))/4)+Math.trunc(275*Mo/9)+Dd+1721013.5;
+  const UT=(P.doy-Math.floor(P.doy))*24, T0=(J0-2451545)/36525;
+  const thG0=(((100.4606184+36000.77004*T0+0.000387933*T0*T0-2.583e-8*T0**3)%360)+360)%360;
+  const thG=(thG0+360.98564724*UT/24)%360;
+  return {n,a,e,p,h,T,RAd,wd,epochMs:ms,J0,thG0,thG,rp:a*(1-e),ra:a*(1+e)};
+}
+function elevAt(dg,r){ const l=dg/RE; return Math.atan((Math.cos(l)-RE/r)/Math.sin(l))/D2R; }
+function kep(M,e){ let E=M+e*Math.sin(M); for(let k=0;k<20;k++) E=E-(E-e*Math.sin(E)-M)/(1-e*Math.cos(E)); return E; }
+function posAt(P,O,t,j2){
+  const M=P.M*D2R+O.n*t, E=kep(M,O.e), th=2*Math.atan(Math.sqrt((1+O.e)/(1-O.e))*Math.tan(E/2)), r=O.p/(1+O.e*Math.cos(th));
+  const W=P.RA*D2R+(j2?O.RAd*t:0), u=P.w*D2R+(j2?O.wd*t:0)+th, ci=Math.cos(P.i*D2R), si=Math.sin(P.i*D2R);
+  return [r*(Math.cos(W)*Math.cos(u)-Math.sin(W)*Math.sin(u)*ci), r*(Math.sin(W)*Math.cos(u)+Math.cos(W)*Math.sin(u)*ci), r*Math.sin(u)*si, E, th];
+}
+function subpt(P,O,t,j2){ const x=posAt(P,O,t,j2), r=Math.hypot(x[0],x[1],x[2]);
+  const lat=Math.asin(x[2]/r)/D2R; let lon=Math.atan2(x[1],x[0])/D2R-O.thG-WE*t/D2R; lon=((lon+180)%360+360)%360-180; return [lat,lon]; }
+function gd(lat,lon){ const s1=Math.sin((SITE.lat-lat)*D2R/2), s2=Math.sin((lon-SITE.lon)*D2R/2);
+  return 2*RE*Math.asin(Math.sqrt(s1*s1+Math.cos(lat*D2R)*Math.cos(SITE.lat*D2R)*s2*s2)); }
+function nextPass(P,O,j2){
+  const N=SEARCH_H*360; let prev=1e9;   // a satellite inside the circle at the epoch counts as a pass that has started
+  const E10=10*D2R, R10=RE*(Math.acos(Math.min(1,RE*Math.cos(E10)/O.rp))-E10);   // ground range at 10 deg elevation
+  for(let k=0;k<=N;k++){ const t=10*k, d=gd(...subpt(P,O,t,j2));
+    if(d<RANGE && prev>=RANGE){ const t0=Math.max(0,t-10); let tin=null,tmin=null,dmin=1e9,tout=null,t10in=null,t10out=null,open=false;
+      for(let s=0;t0+s<=SEARCH_H*3600;s++){ const dd=gd(...subpt(P,O,t0+s,j2));
+        if(tin===null){ if(dd<RANGE) tin=t0+s; else continue; }
+        if(dd>=RANGE){ tout=t0+s; break; }
+        if(t0+s>=SEARCH_H*3600){ tout=t0+s; open=true; }
+        if(dd<dmin){dmin=dd; tmin=t0+s;}
+        if(dd<R10){ if(t10in===null) t10in=t0+s; t10out=t0+s+1; } }
+      return {tin,tmin,dmin,tout,t10in,t10out,R10,open}; }
+    prev=d; }
+  return null;
+}
+// ---------------- formatting
+const fmt=(x,d)=>x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fsci=(x,d)=>{const [m,ex]=x.toExponential(d).split('e'); return m+'×10'+String(+ex).replace(/-/g,'⁻').replace(/\d/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);};
+const pad=x=>String(x).padStart(2,'0');
+const utc=ms=>{const d=new Date(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;};
+// US Eastern: EDT (UTC−4) from the 2nd Sunday of March 07:00 UTC to the 1st Sunday of November 06:00 UTC
+const nthSun=(y,m,k)=>{const d1=new Date(Date.UTC(y,m,1)).getUTCDay(); return Date.UTC(y,m,1+((7-d1)%7)+7*(k-1));};
+const eastOff=ms=>{const y=new Date(ms).getUTCFullYear(); return (ms>=nthSun(y,2,2)+7*3600000&&ms<nthSun(y,10,1)+6*3600000)?-4:-5;};
+const hm=ms=>{const d=new Date(Math.round(ms/1000)*1000); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;};
+// ---------------- UI
+const st={orb:3.2,j2:false};
+let P=null,O=null,track=[],pass=null;
+const r=$('orb'), rn=$('orb-n');
+const setOrb=v=>{v=Math.round(10*(+v))/10; if(!isFinite(v)) v=3.2; v=Math.min(16,Math.max(1,v)); st.orb=v; r.value=v; rn.value=v;};
+r.addEventListener('input',()=>{setOrb(r.value); clearPreset(); update();});
+rn.addEventListener('change',()=>{setOrb(rn.value); clearPreset(); update();});
+function setJ2(on){ st.j2=on; $('m-j2').setAttribute('aria-pressed',on); $('m-2b').setAttribute('aria-pressed',!on); }
+$('m-2b').onclick=()=>{setJ2(false); clearPreset(); update();}; $('m-j2').onclick=()=>{setJ2(true); clearPreset(); update();};
+function clearPreset(){ document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false')); }
+let tmr=null; $('tle').addEventListener('input',()=>{clearPreset(); clearTimeout(tmr); tmr=setTimeout(update,200);});
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function anatomy(){
+  const box=$('anat'); box.innerHTML='';
+  for(const [ln,L] of [[1,P&&P.L1],[2,P&&P.L2]]){ if(!L) continue;
+    const row=document.createElement('div'); row.className='aline';
+    let c=1; const fs=FIELDS.filter(f=>f.l===ln);
+    while(c<=L.length){ const f=fs.find(f=>c>=f.c[0]&&c<=f.c[1]);
+      if(f){ const s=document.createElement('span'); s.className='fld g'+f.g; s.tabIndex=0; s.textContent=L.slice(f.c[0]-1,f.c[1]);
+        s.dataset.k=f.k; s.setAttribute('aria-label',`${f.n}, columns ${f.c[0]} to ${f.c[1]}: ${s.textContent.trim()||'blank'}`);
+        if((f.k==='ck1'&&P.ck1[0]!==P.ck1[1])||(f.k==='ck2'&&P.ck2[0]!==P.ck2[1])) s.classList.add('badck');
+        const show=()=>{ document.querySelectorAll('.fld.on,.ftr.on').forEach(x=>x.classList.remove('on')); s.classList.add('on');
+          const tr=document.querySelector(`.ftr[data-k="${f.k}"]`); if(tr) tr.classList.add('on');
+          $('explain').innerHTML=`<b>${esc(f.n)}</b> · columns ${f.c[0]}${f.c[1]>f.c[0]?'–'+f.c[1]:''} · “${esc(s.textContent)}”<br>${esc(f.x)}`; };
+        s.addEventListener('mouseenter',show); s.addEventListener('focus',show); s.addEventListener('click',show);
+        row.appendChild(s); c=f.c[1]+1; }
+      else{ row.appendChild(document.createTextNode(L[c-1])); c++; } }
+    box.appendChild(row); }
+  const ruler=document.createElement('div'); ruler.className='aline ruler'; ruler.setAttribute('aria-hidden','true');
+  ruler.textContent='1   5    10   15   20   25   30   35   40   45   50   55   60   65  69'; box.appendChild(ruler);
+}
+function ftable(){
+  if(!P||!P.L1){ $('ftab').innerHTML=''; return; }
+  const v={ln1:'1',sat:P.sat,cls:P.cls,intl:P.intl,epy:`${P.year}`,epd:`${P.doy.toFixed(8)} → ${utc(O.epochMs)} UTC`,nd:P.nd.toFixed(8),ndd:P.ndd.toExponential(4),
+    bs:P.bs.toExponential(4),eph:P.eph,els:String(P.els),ck1:`${P.ck1[1]} (computed ${P.ck1[0]})`,ln2:'2',sat2:P.sat2,i:P.i.toFixed(4)+'°',RA:P.RA.toFixed(4)+'°',
+    e:P.e.toFixed(7),w:P.w.toFixed(4)+'°',M:P.M.toFixed(4)+'°',n:P.n.toFixed(8),rev:String(P.rev),ck2:`${P.ck2[1]} (computed ${P.ck2[0]})`};
+  let html='<tr><th scope="col">Cols</th><th scope="col">Field</th><th scope="col">Value</th></tr>';
+  for(const f of FIELDS){ if(f.k==='ln1'||f.k==='ln2') continue;
+    html+=`<tr class="ftr" data-k="${f.k}"><td>${f.l}:${f.c[0]}${f.c[1]>f.c[0]?'–'+f.c[1]:''}</td><td><span class="sw g${f.g}" aria-hidden="true"></span>${esc(f.n)}</td><td>${esc(v[f.k]??'')}</td></tr>`; }
+  $('ftab').innerHTML=html;
+}
+function blank(msg){ ['r-a','r-pa','r-T','r-th','r-rv','r-j2','r-pass','r-dmin'].forEach(id=>$(id).textContent='—'); ['r-an','r-Tn','r-thn','r-rvn','r-j2n','r-passn','r-dminn'].forEach(id=>$(id).innerHTML='&nbsp;'); track=[]; pass=null; draw(); }
+function update(){
+  P=parse($('tle').value); const ok=!P.err.length;
+  $('tle-msg').textContent= ok? 'Parsed: 69 characters per line, fixed columns.' : P.err.join(' ');
+  $('tle-msg').className='note'+(ok?'':' errtxt');
+  if(!P.L1||!P.L2){ $('anat').innerHTML=''; $('ftab').innerHTML=''; $('r-ck').innerHTML='<span class="pill bad">No TLE</span>'; $('r-ckn').textContent='need lines 1 and 2'; blank(); return; }
+  const c1=P.ck1[0]===P.ck1[1], c2=P.ck2[0]===P.ck2[1];
+  $('r-ck').innerHTML= c1&&c2? '<span class="pill good">Both OK</span>' : '<span class="pill bad">Mismatch</span>';
+  $('r-ckn').textContent=`line 1: ${P.ck1[0]} vs ${isFinite(P.ck1[1])?P.ck1[1]:'none'} · line 2: ${P.ck2[0]} vs ${isFinite(P.ck2[1])?P.ck2[1]:'none'}`+(c1&&c2?'':' — typo? values below may be wrong');
+  if(['doy','i','RA','e','w','M','n'].some(k=>!isFinite(P[k]))||!(P.n>0)){ anatomy(); $('ftab').innerHTML=''; blank(); return; }
+  O=derive(P); anatomy(); ftable();
+  if(!(O.rp>RE)||P.e>=0.9){   // perigee inside the Earth or very eccentric: not a valid orbit for this model
+    blank(); $('r-a').textContent=fmt(O.a,1)+' km'; $('r-an').textContent=`from n = ${P.n.toFixed(8)} rev/day`;
+    $('r-pa').innerHTML='<span class="pill bad">invalid</span>';
+    $('r-passn').textContent= !(O.rp>RE) ? `Not a valid Earth orbit: perigee radius ${fmt(O.rp,1)} km is inside the Earth (R⊕ = 6,378 km). Typo in the TLE?`
+                                        : `e = ${P.e.toFixed(7)} ≥ 0.9: outside what this two-body ground-track model handles. Typo in the TLE?`;
+    $('tle-msg').textContent=(ok?'':P.err.join(' ')+' ')+'Not a valid Earth orbit for this model (see readouts).'; $('tle-msg').className='note errtxt';
+    return; }
+  $('r-a').textContent=fmt(O.a,1)+' km'; $('r-an').textContent=`from n = ${P.n.toFixed(8)} rev/day = ${fsci(O.n,4)} rad/s`;
+  $('r-pa').textContent=`${fmt(O.rp-RE,1)} / ${fmt(O.ra-RE,1)} km`;
+  $('r-T').textContent=(O.T/60).toFixed(2)+' min'; $('r-Tn').textContent=`i = ${P.i.toFixed(2)}°, e = ${P.e.toFixed(7)}`;
+  const s0=posAt(P,O,0,false), E0=(((s0[3]/D2R)%360)+360)%360, th0=(((s0[4]/D2R)%360)+360)%360;
+  $('r-th').textContent=`${E0.toFixed(2)}°, ${th0.toFixed(2)}°`; $('r-thn').textContent=`from Mₑ = ${P.M.toFixed(4)}° (Kepler's equation)`;
+  const vr=MU/O.h*O.e*Math.sin(s0[4]), vt=O.h/O.p*(1+O.e*Math.cos(s0[4])), rmag=Math.hypot(s0[0],s0[1],s0[2]);
+  $('r-rv').textContent=`${fmt(rmag,1)} km, ${Math.hypot(vr,vt).toFixed(4)} km/s`;
+  $('r-rvn').textContent=`r = [${s0.slice(0,3).map(x=>x.toFixed(1)).join(', ')}] km`;
+  $('r-j2').textContent=`${(O.RAd/D2R*86400).toFixed(3)}, ${(O.wd/D2R*86400).toFixed(3)} °/day`; $('r-j2n').textContent= st.j2? 'applied to the track' : 'not applied (two-body)';
+  track=[]; const tEnd=st.orb*O.T; for(let t=0;t<=tEnd+1e-9;t+=30) track.push([t,...subpt(P,O,t,st.j2)]);
+  pass=nextPass(P,O,st.j2);
+  if(pass&&pass.tout!==null){ $('r-pass').textContent=pass.tin===0?'inside at the epoch':utc(O.epochMs+pass.tin*1000)+' UTC';
+    $('r-passn').textContent=`T + ${(pass.tin/60).toFixed(1)} min · ${(pass.tout-pass.tin)/60>=0?((pass.tout-pass.tin)/60).toFixed(1):'—'} min inside${pass.open?' (still inside after 48 h)':''} · ${(()=>{const tms=O.epochMs+pass.tin*1000, off=eastOff(tms), lms=tms+off*3600000, hh=new Date(lms).getUTCHours(); return `${hm(lms)} UTC−${-off} (${off===-4?'EDT':'EST'})`+(hh>=7&&hh<17?' (roughly daytime: likely not naked-eye visible)':'');})()}`;
+    $('r-dmin').textContent=fmt(Math.round(pass.dmin),0)+' km'; $('r-dminn').textContent=`at ${hm(O.epochMs+pass.tmin*1000)} UTC, ${st.j2?'two-body + J2':'two-body'} (rough). 2,000 km ≈ ${elevAt(RANGE,O.rp).toFixed(1)}° elevation${elevAt(RANGE,O.rp)<4?', i.e. the horizon':''}; `+(pass.t10in!==null?`≥ 10° (≤ ${fmt(pass.R10,0)} km): ${hm(O.epochMs+pass.t10in*1000)}–${hm(O.epochMs+pass.t10out*1000)} UTC`:`never reaches 10° elevation (${fmt(pass.R10,0)} km)`); }
+  else{ $('r-pass').textContent='none in 48 h'; $('r-passn').textContent='within 2,000 km of 34.0° N, 81.0° W'; $('r-dmin').textContent='—'; $('r-dminn').innerHTML='&nbsp;'; }
+  draw();
+}
+// ---------------- drawing
+const cv=$('cv'), ctx=cv.getContext('2d'); let W=0,H=0,DPR=1;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function resize(){ const b=cv.getBoundingClientRect(); DPR=window.devicePixelRatio||1; W=b.width; H=b.height; cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR); draw(); }
+function draw(){
+  if(!W) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const padL=34,padB=22,padT=8,padR=16, w=W-padL-padR, h=H-padT-padB;
+  const X=lon=>padL+(lon+180)/360*w, Y=lat=>padT+(90-lat)/180*h;
+  ctx.fillStyle=css('--space'); ctx.fillRect(padL,padT,w,h);
+  ctx.strokeStyle=css('--gridstrong'); ctx.lineWidth=1; ctx.beginPath();
+  for(let lo=-180;lo<=180;lo+=30){ctx.moveTo(X(lo),padT);ctx.lineTo(X(lo),padT+h);} for(let la=-90;la<=90;la+=30){ctx.moveTo(padL,Y(la));ctx.lineTo(padL+w,Y(la));} ctx.stroke();
+  ctx.strokeStyle=css('--ink2'); ctx.setLineDash([3,4]); ctx.beginPath(); ctx.moveTo(padL,Y(0)); ctx.lineTo(padL+w,Y(0)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=css('--ink2'); ctx.font='11px '+css('--mono'); ctx.textAlign='center';
+  for(let lo=-180;lo<=180;lo+=(W<500?90:60)) ctx.fillText(lo+'°',X(lo),H-6);
+  ctx.textAlign='right'; for(let la=-60;la<=60;la+=30) ctx.fillText(la+'°',padL-4,Y(la)+4);
+  // inclination band
+  if(P&&isFinite(P.i)){ const im=Math.min(90,P.i<=90?P.i:180-P.i); ctx.strokeStyle=css('--moon'); ctx.setLineDash([2,5]); ctx.beginPath(); ctx.moveTo(padL,Y(im)); ctx.lineTo(padL+w,Y(im)); ctx.moveTo(padL,Y(-im)); ctx.lineTo(padL+w,Y(-im)); ctx.stroke(); ctx.setLineDash([]); }
+  // 2000 km circle around the site
+  const dd=RANGE/RE, la0=SITE.lat*D2R; ctx.strokeStyle=css('--lp'); ctx.lineWidth=1.3; ctx.beginPath();
+  for(let k=0;k<=180;k++){ const az=2*Math.PI*k/180; const la=Math.asin(Math.sin(la0)*Math.cos(dd)+Math.cos(la0)*Math.sin(dd)*Math.cos(az));
+    const lo=SITE.lon+Math.atan2(Math.sin(az)*Math.sin(dd)*Math.cos(la0),Math.cos(dd)-Math.sin(la0)*Math.sin(la))/D2R; k?ctx.lineTo(X(lo),Y(la/D2R)):ctx.moveTo(X(lo),Y(la/D2R)); } ctx.stroke();
+  // track
+  if(track.length){ ctx.strokeStyle=css('--accent'); ctx.lineWidth=2; ctx.beginPath(); let pl=null;
+    for(const [t,la,lo] of track){ if(pl===null||Math.abs(lo-pl)>180) ctx.moveTo(X(lo),Y(la)); else ctx.lineTo(X(lo),Y(la)); pl=lo; } ctx.stroke();
+    // orbit start marks
+    ctx.fillStyle=css('--accent'); for(let k=1;k<=st.orb+1e-9;k++){ const t=k*O.T; const q=subpt(P,O,t,st.j2); ctx.beginPath(); ctx.arc(X(q[1]),Y(q[0]),2.5,0,7); ctx.fill(); }
+    const q0=track[0]; ctx.fillStyle=css('--ink'); ctx.beginPath(); ctx.arc(X(q0[2]),Y(q0[1]),5,0,7); ctx.fill();
+    ctx.font='600 11px '+css('--body'); ctx.textAlign='left'; ctx.fillText('epoch',X(q0[2])+7,Y(q0[1])-6);
+  }
+  // pass segment
+  if(pass&&pass.tout!==null){ ctx.strokeStyle=css('--earth'); ctx.lineWidth=3.5; ctx.beginPath(); let pl=null;
+    for(let t=pass.tin;t<=pass.tout;t+=10){ const [la,lo]=subpt(P,O,t,st.j2); if(pl===null||Math.abs(lo-pl)>180) ctx.moveTo(X(lo),Y(la)); else ctx.lineTo(X(lo),Y(la)); pl=lo; } ctx.stroke(); }
+  // site
+  ctx.fillStyle=css('--lp'); star(X(SITE.lon),Y(SITE.lat),7); ctx.font='600 11px '+css('--body'); ctx.textAlign='right'; ctx.lineWidth=3; ctx.strokeStyle=css('--space'); const lx=X(SITE.lon-RANGE/RE/D2R/Math.cos(SITE.lat*D2R)-2), ly=Y(SITE.lat)+4; ctx.strokeText('Columbia, SC',lx,ly); ctx.fillStyle=css('--ink'); ctx.fillText('Columbia, SC',lx,ly);
+  $('legend').textContent= !track.length ? 'no track (no valid orbit) · red: 2,000 km circle around Columbia, SC' : `orange: ${st.orb} orbit${st.orb!==1?'s':''} from epoch${st.j2?' (with J2)':''} · blue: next pass within 2,000 km · red: 2,000 km circle · dotted: ±i`;
+}
+function star(x,y,r){ ctx.beginPath(); for(let k=0;k<10;k++){ const a=-Math.PI/2+k*Math.PI/5, rr=k%2?r*0.45:r; k?ctx.lineTo(x+rr*Math.cos(a),y+rr*Math.sin(a)):ctx.moveTo(x+rr*Math.cos(a),y+rr*Math.sin(a)); } ctx.closePath(); ctx.fill(); }
+// ---------------- presets
+const PRE={sample:{tle:SAMPLE,orb:3.2,j2:false},j2:{tle:SAMPLE,orb:3.2,j2:true},day:{tle:SAMPLE,orb:16,j2:false},bad:{tle:BAD,orb:3.2,j2:false}};
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{ const p=PRE[b.dataset.p];
+  document.querySelectorAll('.presets button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+  $('tle').value=p.tle; setOrb(p.orb); setJ2(p.j2); update(); });
+new ResizeObserver(resize).observe(cv);
+$('tle').value=SAMPLE; setOrb(3.2); setJ2(false); $('p-sample').setAttribute('aria-pressed','true');
+update(); requestAnimationFrame(resize);
+window.__tle={parse,derive,nextPass,subpt,cks};
+})();
+</script>
+</html>

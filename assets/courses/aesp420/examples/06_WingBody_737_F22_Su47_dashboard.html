@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wing-body Stability Lab</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --on-accent:#FFFFFF;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --c737:#1F5FA0; --cf22:#B3161C; --csu:#B05200; --wingfill:0.18; --body:#FFFFFF; --tailfill:#D9DDE3; --canfill:#F3D9C4;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body-f:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark; --on-accent:#0D1219;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --c737:#6FA8E8; --cf22:#F0676C; --csu:#F0A050; --body:#1C2530; --tailfill:#2A3542; --canfill:#4A3626;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark; --on-accent:#0D1219;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --c737:#6FA8E8; --cf22:#F0676C; --csu:#F0A050; --body:#1C2530; --tailfill:#2A3542; --canfill:#4A3626;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body-f);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:72ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}
+.presets button{font:500 13px var(--body-f);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover:not(:disabled){border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets button:disabled{opacity:.45;cursor:not-allowed}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.presets .sep{width:1px;height:22px;background:var(--line);margin:0 6px}
+.presets .why{font-size:12px;color:var(--ink2)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stage h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0;padding:10px 12px 0}
+.canvasbox{position:relative;aspect-ratio:16/9;max-width:100%;background:var(--space)}
+.canvasbox.plan{aspect-ratio:16/8}
+canvas{display:block;width:100%;height:100%}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 12px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body-f);color:var(--ink2)}
+.ro.wide{grid-column:1/-1}
+.ro.dim .v{color:var(--ink2);font-style:italic}
+.ro.dim{box-shadow:inset 3px 0 0 var(--line)}
+@media (max-width:600px){.canvasbox{aspect-ratio:4/3}.canvasbox.plan{aspect-ratio:1/1}}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body-f);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right;white-space:nowrap;padding-left:8px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+ul.notice{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink)} ul.notice li{margin-bottom:5px}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Wing-body Stability Lab: 737-800, F-22, Su-47</h1>
+    <p class="sub">Take away the tail and the canard. Is the wing plus fuselage alone statically stable? The lecture model c<sub>m,cg,wb</sub> = c<sub>m,ac,wb</sub> + c<sub>L,wb</sub>(h − h<sub>ac,wb</sub>), with c<sub>L,wb</sub> = a<sub>wb</sub>α<sub>a</sub>, for three very different airplanes. Geometry is mostly web-checked (sources in the README); every aerodynamic number is representative, not manufacturer data.</p>
+  </div>
+  <div class="units">h, h<sub>ac,wb</sub>: fractions of the MAC<br>α<sub>a</sub> = α + |α<sub>L=0</sub>| · lecture 10/6</div>
+</header>
+
+<div class="presets" role="group" aria-label="Aircraft presets and options">
+  <span class="lab">Aircraft</span>
+  <button data-p="737" aria-pressed="true">737-800 (example 1)</button>
+  <button data-p="F22" aria-pressed="false">F-22 (example 2)</button>
+  <button data-p="Su47" aria-pressed="false">Su-47 (example 3)</button>
+  <button data-p="737T" aria-pressed="false">737-800 + tail (example 4)</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button id="sup" aria-pressed="false" aria-describedby="sup-why">Supersonic: ac +0.20 c</button>
+  <span class="why" id="sup-why">&nbsp;</span>
+  <span class="sep" aria-hidden="true"></span>
+  <button id="tail" aria-pressed="false" aria-describedby="tail-why">Horizontal tail</button>
+  <span class="why" id="tail-why">&nbsp;</span>
+</div>
+
+<div class="main">
+  <div class="col">
+  <section class="stage" aria-label="Pitching moment about the cg versus absolute angle of attack">
+    <h2 style="text-transform:none;letter-spacing:.04em">Pitching moment <span id="plot-what">c<sub>m,cg,wb</sub></span> versus α<sub>a</sub> (linear, no stall)</h2>
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Pitching moment coefficient about the cg versus absolute angle of attack."></canvas>
+    </div>
+    <div class="readouts" id="ro-grid">
+      <div class="ro wide"><div class="k">Lecture criteria for static stability (<span id="crit-what">wing-body alone</span>)</div><div class="v pills" id="r-out" aria-live="polite"><span class="pill neutral">—</span></div></div>
+      <div class="ro"><div class="k" id="k-cm0">c<sub>m,0</sub> = c<sub>m,ac,wb</sub></div><div class="v" id="r-cm0">—</div><div class="n" id="r-cm0n">&nbsp;</div></div>
+      <div class="ro"><div class="k" id="k-sl">Slope ∂c<sub>m,cg</sub>/∂α<sub>a</sub> = a<sub>wb</sub>(h − h<sub>ac,wb</sub>)</div><div class="v" id="r-sl">—</div><div class="n" id="r-sln">&nbsp;</div></div>
+      <div class="ro"><div class="k">h − h<sub>ac,wb</sub></div><div class="v" id="r-dh">—</div><div class="n" id="r-dhn">&nbsp;</div></div>
+      <div class="ro" id="ro-ae"><div class="k">Trim α<sub>e</sub> (c<sub>m,cg</sub> = 0)</div><div class="v" id="r-ae">—</div><div class="n" id="r-aen">&nbsp;</div></div>
+      <div class="ro"><div class="k">c<sub>L,wb</sub> = a<sub>wb</sub>α<sub>a</sub></div><div class="v" id="r-cl">—</div><div class="n" id="r-cln">&nbsp;</div></div>
+      <div class="ro"><div class="k" id="k-cm">c<sub>m,cg,wb</sub> at α<sub>a</sub></div><div class="v" id="r-cm">—</div><div class="n" id="r-cmn">&nbsp;</div></div>
+      <div class="ro"><div class="k">M<sub>cg</sub> = q<sub>∞</sub>S c c<sub>m,cg</sub></div><div class="v" id="r-M">—</div><div class="n" id="r-Mn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Wing-body ac used, h<sub>ac,wb</sub></div><div class="v" id="r-hac">—</div><div class="n" id="r-hacn">&nbsp;</div></div>
+      <div class="ro" id="ro-vh"><div class="k">Tail volume ratio V<sub>H</sub> = l<sub>t</sub>S<sub>t</sub>/(cS)</div><div class="v" id="r-vh">—</div><div class="n" id="r-vhn">&nbsp;</div></div>
+      <div class="ro" id="ro-hn"><div class="k">Neutral point h<sub>n</sub>; static margin</div><div class="v" id="r-hn">—</div><div class="n" id="r-hnn">&nbsp;</div></div>
+      <div class="ro" id="ro-tt"><div class="k">Tail at trim: C<sub>L,t</sub></div><div class="v" id="r-tt">—</div><div class="n" id="r-ttn">&nbsp;</div></div>
+      <div class="ro wide" id="ro-tail"><div class="k">Minimum tail contribution (neutral)</div><div class="v" id="r-tail">—</div><div class="n" id="r-tailn">&nbsp;</div></div>
+    </div>
+  </section>
+  <section class="stage" aria-label="Planform sketch">
+    <h2>Planform (own schematic) with the cg and the wing-body ac</h2>
+    <div class="canvasbox plan">
+      <canvas id="pl" role="img" aria-label="Planform sketch with the cg and the wing-body aerodynamic centre."></canvas>
+    </div>
+  </section>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h2>Wing-body inputs</h2>
+      <div class="field"><label for="h">cg position h</label><input type="number" id="h-n" step="0.01" min="0.05" max="0.6" aria-label="cg position value, fraction of MAC"><input type="range" id="h" min="0.05" max="0.6" step="0.01"><div class="hint" id="h-hint">&nbsp;</div></div>
+      <div class="field"><label for="hac">Wing-body ac h<sub>ac,wb</sub> (subsonic)</label><input type="number" id="hac-n" step="0.01" min="0.05" max="0.6" aria-label="wing-body aerodynamic centre value, fraction of MAC"><input type="range" id="hac" min="0.05" max="0.6" step="0.01"><div class="hint" id="hac-hint">&nbsp;</div></div>
+      <div class="field"><label for="cmac">c<sub>m,ac,wb</sub></label><input type="number" id="cmac-n" step="0.001" min="-0.1" max="0.03" aria-label="moment coefficient about the wing-body ac value"><input type="range" id="cmac" min="-0.1" max="0.03" step="0.001"><div class="hint">Negative for a positively cambered (un-reflexed, untwisted) wing. A reflexed section, or a swept wing with washout, can give c<sub>m,ac</sub> ≥ 0 (flying wings); not the case for these three.</div></div>
+      <div class="field"><label for="a">Lift slope a<sub>wb</sub> (per rad)</label><input type="number" id="a-n" step="0.001" min="2" max="6" aria-label="wing-body lift slope value per radian"><input type="range" id="a" min="2" max="6" step="0.001"><div class="hint" id="a-hint">&nbsp;</div></div>
+      <div class="field"><label for="al">Absolute angle of attack α<sub>a</sub> (deg)</label><input type="number" id="al-n" step="0.1" min="-4" max="16" aria-label="absolute angle of attack value in degrees"><input type="range" id="al" min="-4" max="16" step="0.1"><div class="hint" id="al-hint">&nbsp;</div></div>
+      <table class="ctable" aria-label="Aircraft data">
+        <tbody id="ctab"></tbody>
+      </table>
+      <p class="note">Web-checked = Wikipedia (737 NG, F-22, Su-47) and globalsecurity.org (F-22 area, span); memory = not web-confirmed (737 sweep and MAC, Su-47 sweep, F-22 MTOW, where sources differ). MAC of the fighters is an estimate from S, b and an assumed taper. Representative = chosen for this example; no real stability margins are public or claimed.</p>
+    </div>
+    <div class="card">
+      <h2>Horizontal tail (737-800)</h2>
+      <fieldset id="tailset" style="border:0;margin:0;padding:0;min-width:0">
+      <div class="field"><label for="St">Tail area S<sub>t</sub> (m²)</label><input type="number" id="St-n" step="0.01" min="15" max="45" aria-label="tail area value in square metres"><input type="range" id="St" min="15" max="45" step="0.01"><div class="hint" id="St-hint">&nbsp;</div></div>
+      <div class="field"><label for="lt">Tail arm l<sub>t</sub>, cg to tail ac (m)</label><input type="number" id="lt-n" step="0.1" min="12" max="22" aria-label="tail arm value in metres"><input type="range" id="lt" min="12" max="22" step="0.1"><div class="hint">About 17 m (from memory); held fixed when the cg moves.</div></div>
+      <div class="field"><label for="at">Tail lift slope a<sub>t</sub> (per rad)</label><input type="number" id="at-n" step="0.001" min="3" max="5" aria-label="tail lift slope value per radian"><input type="range" id="at" min="3" max="5" step="0.001"><div class="hint" id="at-hint">&nbsp;</div></div>
+      <div class="field"><label for="de">Downwash slope ∂ε/∂α</label><input type="number" id="de-n" step="0.01" min="0" max="0.6" aria-label="downwash slope value"><input type="range" id="de" min="0" max="0.6" step="0.01"><div class="hint">2a<sub>wb</sub>/(πAR<sub>w</sub>) = 0.298 for the 737 wing; 0.30 used. ε<sub>0</sub> = 1.0° (representative).</div></div>
+      <div class="field"><label for="it">Tail setting angle i<sub>t</sub> (deg)</label><input type="number" id="it-n" step="0.01" min="-4" max="8" aria-label="tail setting angle value in degrees"><input type="range" id="it" min="-4" max="8" step="0.01"><div class="hint" id="it-hint">&nbsp;</div></div>
+      </fieldset>
+      <p class="note" id="tail-note">Tail data: S<sub>t</sub> = 32.78 m² and l<sub>t</sub> = 17.0 m are from memory (not found on Wikipedia or in Boeing's airport-planning PDF); a<sub>t</sub>, ε<sub>0</sub>, ∂ε/∂α and i<sub>t</sub> are representative. The simple theory with these inputs puts h<sub>n</sub> too far aft. Real transports have static margins of about 10 to 20 % MAC. The F-22 and Su-47 tails/canards are not modelled.</p>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <ul class="notice">
+        <li>The wing-body line starts at c<sub>m,0</sub> = c<sub>m,ac,wb</sub> &lt; 0 for a positively cambered (un-reflexed, untwisted) wing: <b>criterion 1 fails wherever the cg is</b>. (A reflexed section or a swept wing with washout can give c<sub>m,ac</sub> ≥ 0, as on flying wings; not the case for these three.)</li>
+        <li>With the cg aft of the wing-body ac the slope is positive: the trim point exists but is an <b>unstable equilibrium</b>.</li>
+        <li>Drag the cg ahead of h<sub>ac,wb</sub>: the slope turns negative, but the trim point jumps to negative lift. No cg gives both: the tail is necessary.</li>
+        <li>737-800 + tail: the tail turns both criteria into passes; i<sub>t</sub> sets c<sub>m,0</sub> and the trim, the tail size sets h<sub>n</sub>. Drag the cg aft towards h<sub>n</sub> and watch the margin shrink; at trim the tail carries a small download at h = 0.25 and an up-load when the cg is far aft.</li>
+        <li>Supersonic (F-22, Su-47): the ac moves aft, the slope criterion passes (c<sub>m,0</sub> still &lt; 0), and the nose-down moment grows: the tail must supply more nose-up moment, so more trim drag.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model (lecture slides 16–20, Anderson Sec. 7.5–7.6): moments about the cg of the wing-body lift at the ac plus M<sub>ac,wb</sub>, small angles, drag and vertical offset neglected: c<sub>m,cg,wb</sub> = c<sub>m,ac,wb</sub> + a<sub>wb</sub>α<sub>a</sub>(h − h<sub>ac,wb</sub>). Criteria: c<sub>m,0</sub> &gt; 0 and ∂c<sub>m,cg</sub>/∂α<sub>a</sub> &lt; 0; trim α<sub>e</sub> = −c<sub>m,0</sub>/(∂c<sub>m,cg</sub>/∂α<sub>a</sub>). Linear lift (no stall). Supersonic toggle: h<sub>ac,wb</sub> + 0.20 (representative; typical 0.2–0.25 c), a<sub>wb</sub> held fixed. The minimum tail contribution is what makes the whole airplane just neutral; real tails add a margin. Planforms are own simplified drawings (wings as straight tapers), each scaled to fit. Companion to the AESP 420 (Fall 2026) longitudinal static stability lecture, 10/6.</p>
+</div>
+
+<script>
+(()=>{
+// ---------------- data and model (same as WingBody_737_F22_Su47_sim.m)
+const D2R=Math.PI/180, DSUP=0.20;
+const AC={
+  '737': {name:'Boeing 737-800', short:'737-800', S:124.6, b:35.79, MAC:3.96, sweep:'25° (c/4), memory', mtow:'79,016 kg', aL0:-2.0, q:10000, sup:false,
+          pre:{h:0.25, hac:0.20, cmac:-0.050, a:0.084/D2R, al:6.0}, flag:'web-checked; MAC memory'},
+  'F22': {name:'Lockheed Martin F-22', short:'F-22', S:78.04, b:13.56, MAC:6.72, sweep:'42° LE, −17° TE', mtow:'≈ 38,000 kg (memory; sources differ)', aL0:-1.0, q:15000, sup:true,
+          pre:{h:0.32, hac:0.24, cmac:-0.015, a:0.050/D2R, al:6.0}, flag:'web-checked; MAC estimate'},
+  'Su47':{name:'Sukhoi Su-47 Berkut', short:'Su-47', S:56.0, b:16.7, MAC:3.68, sweep:'≈ 20° fwd (not confirmed)', mtow:'34,000 kg', aL0:-1.5, q:10000, sup:true,
+          pre:{h:0.35, hac:0.23, cmac:-0.020, a:0.070/D2R, al:6.5}, flag:'web-checked; MAC estimate'}
+};
+const KEYS=['737','F22','Su47'];
+const EPS0=1.0;   // deg, downwash at zero wing-body lift (representative)
+const TAILPRE={St:32.78, lt:17.0, at:0.070/D2R, de:0.30, it:3.482892};   // 737-800 tail (example 4): i_t trims at c_L = 0.50
+function solve(p, A, sup, tl){
+  const hacE=p.hac+(sup?DSUP:0), dh=Math.round((p.h-hacE)*1e9)/1e9, slopeWB=p.a*dh;   // per rad; dh rounded so h = h_ac gives exactly 0
+  const cm0WB=p.cmac, cL=p.a*p.al*D2R;
+  let cm0=cm0WB, slope=slopeWB, VH=NaN, hn=NaN;
+  if(tl){ // lecture slides 22-23: c_m,0 = c_m,ac,wb + V_H a_t (i_t + eps0); slope = a[(h - h_ac,wb) - V_H (a_t/a)(1 - de/da)], a ~ a_wb
+    VH=p.lt*p.St/(A.MAC*A.S); cm0=cm0WB+VH*p.at*(p.it+EPS0)*D2R; slope=Math.round((slopeWB-VH*p.at*(1-p.de))*1e12)/1e12;
+    hn=hacE+VH*(p.at/p.a)*(1-p.de); }
+  const cm=cm0+slope*p.al*D2R;
+  const ae= Math.abs(slope)<1e-12? NaN : (Math.abs(cm0)<1e-12? 0 : -cm0/slope/D2R);                  // trim alpha_a (deg)
+  const CLt= (tl&&isFinite(ae))? p.at*(ae*(1-p.de)-p.it-EPS0)*D2R : NaN;                               // alpha_t = alpha_wb - i_t - eps
+  return {hacE,dh,slope,cm0,slopeWB,cm0WB,cL,cm,ae,VH,hn,SM:hn-p.h,CLt,tl,M:A.q*A.S*A.MAC*cm,c1:cm0>1e-12,c2:slope<-1e-12};
+}
+
+// ---------------- UI state
+const $=id=>document.getElementById(id);
+let ac='737', sup=false, tail=false;
+const st=Object.assign({},AC['737'].pre,TAILPRE);
+const setters={}, DEC={h:2,hac:2,cmac:3,a:3,al:1,St:2,lt:1,at:3,de:2,it:2};
+const SUBS=[['c_m,cg,wb','c<sub>m,cg,wb</sub>'],['c_m,cg','c<sub>m,cg</sub>'],['c_m,0','c<sub>m,0</sub>'],['h_ac,wb','h<sub>ac,wb</sub>'],['α_L=0','α<sub>L=0</sub>'],['α_a','α<sub>a</sub>'],['α_e','α<sub>e</sub>'],['c_L','c<sub>L</sub>'],['l_t','l<sub>t</sub>'],['S_t','S<sub>t</sub>'],['i_t','i<sub>t</sub>'],['V_H','V<sub>H</sub>']];
+const sub=t=>SUBS.reduce((a,[k,v])=>a.split(k).join(v),t);
+const put=(id,t)=>{$(id).innerHTML=sub(t);};
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const mn=(v,d)=>(v<0?'−':'')+Math.abs(v).toFixed(d);
+const sg=(v,d)=>(v<0?'−':(v>0?'+':''))+Math.abs(v).toFixed(d);
+function bind(id){
+  const r=$(id), nEl=$(id+'-n'), dec=DEC[id];
+  const set=v=>{v=(v===''||v===null||String(v).trim()==='')?NaN:+v; const lo=+nEl.min, hi=+nEl.max; if(!isFinite(v)) v=st[id]; v=Math.min(hi,Math.max(lo,v)); st[id]=v; r.value=v; nEl.value=v.toFixed(dec);};
+  r.addEventListener('input',()=>{set(r.value); clearPreset(); update();});
+  nEl.addEventListener('change',()=>{set(nEl.value); clearPreset(); update();});
+  setters[id]=set;
+}
+['h','hac','cmac','a','al','St','lt','at','de','it'].forEach(bind);
+let edited=false;
+const curKey=()=>ac==='737'&&tail?'737T':ac;
+function markPresets(){ document.querySelectorAll('.presets button[data-p]').forEach(b=>b.setAttribute('aria-pressed',!edited&&b.dataset.p===curKey()?'true':'false')); }
+function clearPreset(){ edited=true; markPresets(); }
+function applyPreset(key){
+  ac=key==='737T'?'737':key; tail=key==='737T'; edited=false; const p=AC[ac].pre; Object.keys(p).forEach(k=>setters[k](p[k]));
+  Object.keys(TAILPRE).forEach(k=>setters[k](TAILPRE[k]));
+  sup=false;   // presets reproduce the subsonic slide cases
+  markPresets(); update();
+}
+document.querySelectorAll('.presets button[data-p]').forEach(b=>b.addEventListener('click',()=>applyPreset(b.dataset.p)));
+$('sup').addEventListener('click',()=>{ if(!AC[ac].sup) return; sup=!sup; update(); });
+$('tail').addEventListener('click',()=>{ if(ac!=='737') return; tail=!tail; markPresets(); update(); });
+
+let R=null;
+function update(){
+  const A=AC[ac]; if(ac!=='737') tail=false; R=solve(st,A,sup,tail);
+  const tbn=$('tail'); tbn.disabled=ac!=='737'; tbn.setAttribute('aria-pressed',tail?'true':'false');
+  put('tail-why',ac!=='737'?`${A.short}: tail/canard not modelled`:(tail?'tail on: whole airplane':'tail off: wing-body alone'));
+  $('tailset').disabled=!tail; $('plot-what').innerHTML=tail?'c<sub>m,cg</sub> (737-800 with tail)':'c<sub>m,cg,wb</sub>'; $('crit-what').textContent=tail?'whole airplane with tail':'wing-body alone';
+  $('k-cm0').innerHTML=tail?'c<sub>m,0</sub> = c<sub>m,ac,wb</sub> + V<sub>H</sub>a<sub>t</sub>(i<sub>t</sub> + ε<sub>0</sub>)':'c<sub>m,0</sub> = c<sub>m,ac,wb</sub>';
+  $('k-sl').innerHTML=tail?'Slope ∂c<sub>m,cg</sub>/∂α<sub>a</sub> = a[(h − h<sub>ac,wb</sub>) − V<sub>H</sub>(a<sub>t</sub>/a)(1 − ∂ε/∂α)]':'Slope ∂c<sub>m,cg</sub>/∂α<sub>a</sub> = a<sub>wb</sub>(h − h<sub>ac,wb</sub>)';
+  $('k-cm').innerHTML=tail?'c<sub>m,cg</sub> at α<sub>a</sub> (with tail)':'c<sub>m,cg,wb</sub> at α<sub>a</sub>';
+  const sb=$('sup'); sb.disabled=!A.sup; sb.setAttribute('aria-pressed',sup?'true':'false');
+  put('sup-why',A.sup? (sup?'supersonic: h_ac,wb + 0.20 (representative)':'subsonic') : `${A.short} is subsonic: not applicable`);
+  readouts(); drawPlot(); drawPlan();
+}
+function status(){
+  const r=R, out=[];
+  out.push(r.c1? ['good',`c_m,0 = ${sg(r.cm0,3)} > 0: criterion 1 passes`] : ['bad',`c_m,0 = ${sg(r.cm0,3)} ≤ 0: criterion 1 fails`]);
+  out.push(r.c2? ['good',`slope ${sg(r.slope,4)} /rad < 0: criterion 2 passes`] : ['bad',`slope ${sg(r.slope,4)} /rad ≥ 0: criterion 2 fails`]);
+  if(r.c1&&r.c2) out.push(['good','stable and trimmed at positive lift']);
+  else if(!isFinite(r.ae)) out.push(['warn','neutral: no trim point']);
+  else if(r.ae<=0) out.push(['warn',r.ae===0?'c_m,cg = 0 only at zero lift: no trim at positive lift':'trims only at negative lift']);
+  else if(!r.c2) out.push(['warn',`trim at α_a = ${r.ae.toFixed(2)}° is an unstable equilibrium`]);
+  return out;
+}
+function readouts(){
+  const r=R, A=AC[ac];
+  $('r-out').innerHTML=status().map(o=>`<span class="pill ${o[0]}">${sub(o[1])}</span>`).join('');
+  $('r-cm0').textContent=mn(r.cm0,3); put('r-cm0n',r.c1?'> 0: passes':(r.tl?'≤ 0: fails (raise i_t)':'≤ 0: fails (positively cambered wing)'));
+  $('r-sl').textContent=sg(r.slope,4)+' /rad'; $('r-sln').textContent=`${sg(r.slope*D2R,5)} /deg · ${r.c2?'< 0: passes':'≥ 0: fails'}`;
+  $('r-dh').textContent=sg(r.dh,3); put('r-dhn',Math.abs(r.dh)<1e-9? 'cg on the wing-body ac' :
+     `ac ${fmt(Math.abs(r.dh*A.MAC),3)} m ${r.dh>0?'ahead of':'behind'} the cg`+(sup?` · h_ac,wb = ${r.hacE.toFixed(2)} (supersonic)`:''));
+  const aeBox=$('ro-ae');
+  if(!isFinite(r.ae)){ aeBox.classList.add('dim'); put('r-ae','none'); put('r-aen',Math.abs(r.cm0)<1e-12?'c_m,cg = 0 at every α_a (neutral)':'slope = 0: c_m,cg never crosses zero'); }
+  else if(r.ae<=0){ aeBox.classList.add('dim'); put('r-ae','none at positive lift'); put('r-aen',r.ae===0?'c_m,cg = 0 only at α_a = 0 (zero lift)':`c_m,cg = 0 only at α_a = ${mn(r.ae,2)}° (negative lift)`); }
+  else { aeBox.classList.remove('dim'); put('r-ae',r.ae.toFixed(2)+'°'); put('r-aen',`geometric α = ${mn(r.ae+A.aL0,2)}° · ${r.c2?'stable equilibrium':'unstable equilibrium'}`); }
+  $('r-hac').textContent=r.hacE.toFixed(3); put('r-hacn',sup?`supersonic: ${st.hac.toFixed(2)} + ${DSUP.toFixed(2)} (representative)`:'subsonic');
+  $('r-cl').textContent=mn(r.cL,3); put('r-cln',`α_a = ${mn(st.al,1)}° = ${mn(st.al*D2R,4)} rad`);
+  $('r-cm').textContent=sg(r.cm,4); $('r-cmn').textContent=r.cm>0?'nose-up':(r.cm<0?'nose-down':'trimmed');
+  $('r-M').textContent=sg(r.M/1000,1)+' kN·m'; $('r-Mn').textContent=`q∞ = ${fmt(A.q)} Pa (repr.), S = ${A.S} m², c = ${A.MAC.toFixed(2)} m`;
+  const tv=(id,on)=>$(id).classList.toggle('dim',!on);
+  if(r.tl){ tv('ro-vh',true); $('r-vh').textContent=r.VH.toFixed(3); put('r-vhn',`l_t = ${st.lt.toFixed(1)} m, S_t = ${st.St.toFixed(2)} m² · typical transports 0.8–1.1 (repr.)`);
+    tv('ro-hn',true); $('r-hn').textContent=`${r.hn.toFixed(3)}; SM ${mn(r.SM,3)}`; put('r-hnn',`SM = ${mn(100*r.SM,1)} % MAC = ${mn(r.SM*A.MAC,2)} m`+(r.SM>0.3?' · larger than real transports (about 10 to 20 %)':'')+(r.SM<0.05?' · below a 5 % margin':''));
+    const okT=isFinite(r.ae)&&r.ae>0; tv('ro-tt',okT);
+    if(okT){ $('r-tt').textContent=mn(r.CLt,4); put('r-ttn',`at trim α_a = ${r.ae.toFixed(2)}° (c_L = ${(st.a*r.ae*D2R).toFixed(3)}) · ${r.CLt<0?'download':(r.CLt>0?'up-load':'zero')}`+(r.c2?'':' · unstable trim')); }
+    else { $('r-tt').textContent='no trim at positive lift'; put('r-ttn','change i_t (sets c_m,0) or the cg'); } }
+  else { const why=ac==='737'?'tail off (wing-body alone)':'tail not modelled for this aircraft';
+    ['ro-vh','ro-hn','ro-tt'].forEach(i=>tv(i,false)); ['r-vh','r-hn','r-tt'].forEach(i=>$(i).textContent='—'); ['r-vhn','r-hnn','r-ttn'].forEach(i=>$(i).textContent=why); }
+  { const VHh=st.lt*st.St/(AC['737'].MAC*AC['737'].S); put('St-hint',`V_H = ${VHh.toFixed(3)} with l_t = ${st.lt.toFixed(1)} m (from memory: 32.78 m², 353 ft²)`);
+    $('at-hint').textContent=`= ${(st.at*D2R).toFixed(4)} per deg (representative; tail AR ≈ 6.3)`;
+    put('it-hint',`c_m,0 > 0 needs i_t > ${mn(-st.cmac/(VHh*st.at*D2R)-EPS0,2)}° · positive = tail nose-down, download`); }
+  const tb=$('ro-tail');
+  if(r.c1&&r.c2){ tb.classList.add('dim'); put('r-tail','none needed'); put('r-tailn',r.tl?'the airplane with its tail meets both criteria':'the wing-body alone already meets both criteria'); }
+  else { tb.classList.remove('dim'); const p=[]; if(!r.c1) p.push(`Δc_m,0 > ${sg(-r.cm0,3)}`); if(!r.c2) p.push(Math.abs(r.slope)<1e-12?'Δslope < 0':`Δslope < ${sg(-r.slope,4)} /rad`);
+    put('r-tail',p.join(', ')); put('r-tailn',(r.tl?'still missing with this tail: ':'')+'aft tail: download (c_m,0) and lift behind the cg (slope); with the cg aft of the wing-body ac, a canard adds to the instability'); }
+  $('h-hint').textContent=`${fmt(st.h*A.MAC,2)} m aft of the MAC leading edge (MAC ${A.MAC.toFixed(2)} m)`;
+  put('hac-hint',`${fmt(st.hac*A.MAC,2)} m aft of the MAC leading edge`+(sup?` · supersonic: ${r.hacE.toFixed(2)}`:''));
+  $('a-hint').textContent=`= ${(st.a*D2R).toFixed(4)} per deg`;
+  put('al-hint',`geometric α = α_a − |α_L=0| = ${mn(st.al+A.aL0,1)}° (α_L=0 = ${mn(A.aL0,1)}°, representative)`);
+  $('ctab').innerHTML=`<tr><td>${A.name}</td><td>${A.flag}</td></tr><tr><td>Wing area S</td><td>${A.S} m²</td></tr><tr><td>Span b</td><td>${A.b} m</td></tr>`+
+    `<tr><td>MAC c</td><td>${A.MAC.toFixed(2)} m</td></tr><tr><td>Sweep</td><td>${A.sweep}</td></tr><tr><td>Max take-off mass</td><td>${A.mtow}</td></tr>`;
+  $('cv').setAttribute('aria-label',`Plot of c_m,cg${r.tl?' (whole airplane with tail)':',wb'} versus alpha_a for the ${A.short}: intercept ${mn(r.cm0,3)}, slope ${sg(r.slope,4)} per rad; `+
+     (isFinite(r.ae)&&r.ae>=0?`trim at ${r.ae.toFixed(2)} degrees, ${r.c2?'stable':'unstable'}.`:'no trim at positive lift.'));
+  $('pl').setAttribute('aria-label',`Planform of the ${A.short} with the cg at ${st.h.toFixed(2)} and the wing-body ac at ${r.hacE.toFixed(2)} of the MAC`+(r.tl?`; neutral point at ${r.hn.toFixed(3)}.`:'.'));
+}
+
+// ---------------- drawing helpers
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const colOf=k=>css(k==='737'?'--c737':(k==='F22'?'--cf22':'--csu'));
+function setup(cv){const ctx=cv.getContext('2d'); const o={cv,ctx,W:0,H:0,DPR:1};
+  o.resize=()=>{const r=cv.getBoundingClientRect(); o.DPR=window.devicePixelRatio||1; o.W=r.width; o.H=r.height; cv.width=Math.round(o.W*o.DPR); cv.height=Math.round(o.H*o.DPR);}; return o;}
+const A1=setup($('cv')), B1=setup($('pl'));
+function halo(ctx,txt,x,y,col){ richHalo(ctx,txt,x,y,col); }
+// text with _{...} subscripts, drawn with a halo; respects ctx.textAlign (left/center/right)
+function richHalo(ctx,txt,x,y,col){
+  const base=ctx.font, m=base.match(/(\d+(?:\.\d+)?)px/), px=m?+m[1]:12, subF=base.replace(/\d+(?:\.\d+)?px/,Math.round(px*0.75)+'px');
+  const parts=[]; const re=/_\{([^}]*)\}/g; let i=0, mm;
+  while((mm=re.exec(txt))){ if(mm.index>i) parts.push([txt.slice(i,mm.index),false]); parts.push([mm[1],true]); i=re.lastIndex; }
+  if(i<txt.length) parts.push([txt.slice(i),false]);
+  let w=0; parts.forEach(pt=>{ctx.font=pt[1]?subF:base; pt.w=ctx.measureText(pt[0]).width; w+=pt.w;});
+  const al=ctx.textAlign; let x0=al==='right'?x-w:(al==='center'?x-w/2:x);
+  ctx.textAlign='left'; ctx.lineWidth=4; ctx.strokeStyle=css('--space'); ctx.lineJoin='round';
+  parts.forEach(pt=>{ ctx.font=pt[1]?subF:base; const yy=pt[1]?y+px*0.28:y; ctx.strokeText(pt[0],x0,yy); ctx.fillStyle=col; ctx.fillText(pt[0],x0,yy); x0+=pt.w; });
+  ctx.font=base; ctx.textAlign=al;
+}
+
+function drawPlot(){
+  const {ctx,W,H,DPR}=A1; if(!W||!R) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const small=W<520, fs=small?11:12; ctx.font=`${fs}px ${css('--body-f')}`;
+  const ink=css('--ink'), ink2=css('--ink2'), good=css('--good'), bad=css('--bad');
+  const x0=-4, x1=16;
+  const lineAt=(cm0,sl,x)=>cm0+sl*x*D2R;
+  // y range from all drawn lines, limited to +/-0.25 (beyond that: off scale)
+  let ys=[0]; const refs=KEYS.map(k=>({k,r:solve(AC[k].pre,AC[k],false)}));
+  if(!tail) refs.forEach(o=>ys.push(lineAt(o.r.cm0,o.r.slope,x0),lineAt(o.r.cm0,o.r.slope,x1)));
+  ys.push(lineAt(R.cm0,R.slope,x0),lineAt(R.cm0,R.slope,x1));
+  if(tail) ys.push(lineAt(R.cm0WB,R.slopeWB,x0),lineAt(R.cm0WB,R.slopeWB,x1),lineAt(R.cm0-R.cm0WB,R.slope-R.slopeWB,x0),lineAt(R.cm0-R.cm0WB,R.slope-R.slopeWB,x1));
+  const YL=tail?0.6:0.25;
+  let y0=Math.max(-YL,Math.min(...ys)), y1=Math.min(YL,Math.max(...ys)); const pad=(y1-y0)*0.08; y0-=pad; y1+=pad;
+  const L=small?44:56, Rm=small?10:16, top=12, bot=H-(small?34:40);
+  const X=a=>L+(a-x0)/(x1-x0)*(W-L-Rm), Y=c=>bot-(c-y0)/(y1-y0)*(bot-top);
+  // grid and ticks (true minus signs)
+  ctx.strokeStyle=css('--grid'); ctx.lineWidth=1; ctx.beginPath(); ctx.fillStyle=ink2;
+  const ystep=(y1-y0)>0.6?0.1:((y1-y0)>0.2?0.05:((y1-y0)>0.08?0.02:0.01));
+  ctx.textAlign='right';
+  for(let c=Math.ceil(y0/ystep)*ystep;c<=y1+1e-9;c+=ystep){ctx.moveTo(X(x0),Y(c)); ctx.lineTo(X(x1),Y(c)); ctx.fillText(mn(Math.abs(c)<1e-9?0:c,2),L-5,Y(c)+4);}
+  ctx.textAlign='center';
+  for(let a=x0;a<=x1;a+=small?4:2){ctx.moveTo(X(a),top); ctx.lineTo(X(a),bot); ctx.fillText(mn(a,0),X(a),bot+14);} ctx.stroke();
+  halo(ctx,'absolute angle of attack α_{a} (deg)',(X(x0)+X(x1))/2,bot+(small?28:32),ink2);
+  ctx.save(); ctx.translate(13,(top+bot)/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; halo(ctx,tail?'c_{m,cg}':'c_{m,cg,wb}',0,0,ink2); ctx.restore();
+  ctx.strokeStyle=ink; ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(X(x0),Y(0)); ctx.lineTo(X(x1),Y(0)); ctx.moveTo(X(0),top); ctx.lineTo(X(0),bot); ctx.stroke();
+  ctx.textAlign='right'; halo(ctx,'nose-up (+)',X(x1)-4,top+fs,ink2); halo(ctx,'nose-down (−)',X(x1)-4,bot-6,ink2);
+  // everything below is clipped to the plot box
+  ctx.save(); ctx.beginPath(); ctx.rect(L,top,W-L-Rm,bot-top); ctx.clip();
+  refs.forEach(o=>{ if(tail || (o.k===ac && !edited && !sup)) return; ctx.strokeStyle=colOf(o.k); ctx.globalAlpha=0.45; ctx.lineWidth=1.4; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(X(x0),Y(lineAt(o.r.cm0,o.r.slope,x0))); ctx.lineTo(X(x1),Y(lineAt(o.r.cm0,o.r.slope,x1))); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+    ctx.textAlign='left'; const xl=x1-(small?3.2:3.4), yl=lineAt(o.r.cm0,o.r.slope,xl); if(yl<y1&&yl>y0) halo(ctx,AC[o.k].short+' preset',X(x1)-(small?72:96),Y(yl)-6,colOf(o.k)); });
+  const col=tail?good:colOf(ac);
+  if(tail){ // wing-body alone and the tail contribution
+    ctx.strokeStyle=colOf('737'); ctx.lineWidth=1.8; ctx.beginPath(); ctx.moveTo(X(x0),Y(lineAt(R.cm0WB,R.slopeWB,x0))); ctx.lineTo(X(x1),Y(lineAt(R.cm0WB,R.slopeWB,x1))); ctx.stroke();
+    const tc=x=>lineAt(R.cm0-R.cm0WB,R.slope-R.slopeWB,x);
+    ctx.strokeStyle=ink2; ctx.lineWidth=1.5; ctx.setLineDash([6,4]); ctx.beginPath(); ctx.moveTo(X(x0),Y(tc(x0))); ctx.lineTo(X(x1),Y(tc(x1))); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if(sup){ const r0=solve(st,AC[ac],false); ctx.strokeStyle=col; ctx.globalAlpha=0.6; ctx.lineWidth=1.6; ctx.setLineDash([2,3]); ctx.beginPath(); ctx.moveTo(X(x0),Y(lineAt(r0.cm0,r0.slope,x0))); ctx.lineTo(X(x1),Y(lineAt(r0.cm0,r0.slope,x1))); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1; }
+  ctx.strokeStyle=col; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(X(x0),Y(lineAt(R.cm0,R.slope,x0))); ctx.lineTo(X(x1),Y(lineAt(R.cm0,R.slope,x1))); ctx.stroke();
+  ctx.fillStyle=col; ctx.fillRect(X(0)-4,Y(R.cm0)-4,8,8);
+  ctx.textAlign='left'; halo(ctx,`c_{m,0} = ${mn(R.cm0,3)}`,X(0)+8,Y(R.cm0)+(R.slope>0?fs+4:-6),col);
+  // trim point; a crossing at alpha_a <= 0 (zero or negative lift) is greyed, not a flight condition
+  if(isFinite(R.ae) && R.ae>=x0 && R.ae<=x1){
+    const neg=R.ae<=0, st_=R.c2&&!neg, c_=neg?ink2:(st_?good:bad);
+    ctx.lineWidth=2.4; ctx.strokeStyle=c_; ctx.fillStyle=st_?good:css('--space'); if(neg) ctx.setLineDash([2,2]);
+    ctx.beginPath(); ctx.arc(X(R.ae),Y(0),7,0,7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    const right=R.ae>(x0+x1)/2; ctx.textAlign=right?'right':'left';
+    const lab=neg?'c_{m,cg} = 0 only at zero or negative lift':`trim α_{e} = ${mn(R.ae,2)}° (${st_?'stable':'unstable'})`;
+    halo(ctx,lab,Math.max(right?0:L+6,X(R.ae)+(right?-10:(neg?-4:10))),Y(0)-12,c_);
+  }
+  ctx.restore();
+  // current alpha: marker clamped to the box, with an off-scale note
+  const yc=lineAt(R.cm0,R.slope,st.al), off=yc>y1||yc<y0, ycl=Math.min(y1,Math.max(y0,yc));
+  ctx.strokeStyle=ink2; ctx.lineWidth=1; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(X(st.al),Y(Math.min(y1,Math.max(y0,0)))); ctx.lineTo(X(st.al),Y(ycl)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=ink; ctx.beginPath();
+  if(off){ const up=yc>y1, yy=Y(ycl)+(up?2:-2); ctx.moveTo(X(st.al),yy+(up?-8:8)); ctx.lineTo(X(st.al)-6,yy+(up?2:-2)); ctx.lineTo(X(st.al)+6,yy+(up?2:-2)); ctx.closePath(); }
+  else ctx.arc(X(st.al),Y(yc),5,0,7);
+  ctx.fill();
+  const right=st.al>(x0+x1)/2; ctx.textAlign=right?'right':'left';
+  const nearBot=Y(ycl)>bot-2*fs-12;
+  halo(ctx,`α_{a} ${mn(st.al,1)}°: c_{m} ${sg(R.cm,4)}`+(off?' (off scale)':''),X(st.al)+(right?-9:9),Y(ycl)+(off?(yc>y1?fs+12:-12):(nearBot||R.slope<0&&!tail?-10:fs+12)),ink);
+  if(sup){ ctx.textAlign='left'; halo(ctx,'subsonic (dotted)',X(x0)+6,top+fs,col); }
+  if(tail){ ctx.textAlign='left'; const yb=bot-8; halo(ctx,'whole airplane',X(x0)+6,yb-2*(fs+5),good); halo(ctx,'wing-body alone',X(x0)+6,yb-(fs+5),colOf('737')); halo(ctx,'tail: −V_{H}C_{L,t} (dashed)',X(x0)+6,yb,ink2); }
+}
+
+// planform geometry (same as the deck sketch): returns polygons in metres, x spanwise, y aft of the nose
+function planform(k){
+  let g;
+  if(k==='737') g={Lf:39.5, bw:34.32, lam:0.32, sLE:27.5, xr:13.0, S:124.6, tails:[[14.4,4.0,1.3,32.0,33.0]], canard:null, winglet:true,
+     fus:[[0,0],[0.6,1.0],[1.4,2.2],[1.88,3.4],[1.88,28.0],[0.9,36.5],[0.25,39.5]]};
+  else if(k==='F22') g={Lf:18.9, bw:13.56, lam:0.17, sLE:42.0, xr:5.4, S:78.04, tails:[[8.8,3.4,1.0,42.0,15.4]], canard:null, winglet:false,
+     fus:[[0,0],[0.45,1.5],[0.8,3.2],[1.0,4.0],[1.7,4.4],[1.7,7.0],[1.6,15.5],[1.1,17.6],[0.55,18.9]]};
+  else g={Lf:22.6, bw:16.7, lam:0.30, sLE:-20.0, xr:12.3, S:56.0, tails:[[7.6,2.6,1.0,40.0,19.6]], canard:[6.2,2.2,0.8,48.0,4.6], winglet:false,
+     fus:[[0,0],[0.4,1.5],[0.75,3.5],[0.95,5.5],[1.3,6.5],[1.3,17.0],[1.0,20.5],[0.55,22.6]]};
+  const cr=2*g.S/(g.bw*(1+g.lam)), ct=g.lam*cr, y=g.bw/2, t=Math.tan(g.sLE*D2R);
+  g.wing=[[0,g.xr],[y,g.xr+y*t],[y,g.xr+y*t+ct],[0,g.xr+cr]];
+  g.ymac=g.bw/6*(1+2*g.lam)/(1+g.lam); g.mac=2/3*cr*(1+g.lam+g.lam*g.lam)/(1+g.lam); g.xmac=g.xr+g.ymac*t;
+  const surf=(span,c0,c1,s,xle)=>{const yy=span/2, tt=Math.tan(s*D2R); return [[0,xle],[yy,xle+yy*tt],[yy,xle+yy*tt+c1],[0,xle+c0]];};
+  g.tl=g.tails.map(a=>surf(...a)); g.cn=g.canard?surf(...g.canard):null;
+  g.wl=g.winglet?[[y,g.xr+y*t+0.2],[y+0.75,g.xr+y*t+1.4],[y+0.75,g.xr+y*t+1.9],[y,g.xr+y*t+ct]]:null;
+  return g;
+}
+const mirror=p=>p.concat(p.slice().reverse().map(([x,y])=>[-x,y]));
+function cgSym(ctx,x,y,r,ink,bg){ ctx.fillStyle=bg; ctx.strokeStyle=ink; ctx.lineWidth=1.3; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.moveTo(x,y); ctx.arc(x,y,r,-Math.PI/2,0); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(x,y); ctx.arc(x,y,r,Math.PI/2,Math.PI); ctx.closePath(); ctx.fill(); }
+function tri(ctx,x,y,s,fill,stroke){ ctx.beginPath(); ctx.moveTo(x,y+s*0.6); ctx.lineTo(x-s*0.6,y-s*0.5); ctx.lineTo(x+s*0.6,y-s*0.5); ctx.closePath(); if(fill){ctx.fillStyle=fill; ctx.fill();} if(stroke){ctx.strokeStyle=stroke; ctx.lineWidth=1.6; ctx.stroke();} }
+
+function drawPlan(){
+  const {ctx,W,H,DPR}=B1; if(!W||!R) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const small=W<520, fs=small?11:12; ctx.font=`${fs}px ${css('--body-f')}`;
+  const ink=css('--ink'), ink2=css('--ink2'), col=colOf(ac), bg=css('--space');
+  const g=planform(ac);
+  // layout: planform on the left (or top when narrow), enlarged MAC bar on the right (or bottom)
+  const stack=W<620;
+  const pw=stack?W:W*0.5, ph=stack?H*0.55:H;
+  const yMax=Math.max(g.Lf,...g.tl.flat().map(q=>q[1])), spanW=g.bw+(g.wl?1.6:0)+2, lenH=yMax+3;
+  const sc=Math.min((pw-20)/spanW,(ph-20)/lenH);
+  const cx=pw/2, oy=(ph-yMax*sc)/2+(stack?4:0);
+  const P=(x,y)=>[cx+x*sc, oy+y*sc];
+  const poly=(pts,fill,stroke,alpha)=>{ctx.beginPath(); pts.forEach(([x,y],i)=>{const [a,b]=P(x,y); i?ctx.lineTo(a,b):ctx.moveTo(a,b);}); ctx.closePath();
+    if(fill){ctx.globalAlpha=alpha||1; ctx.fillStyle=fill; ctx.fill(); ctx.globalAlpha=1;} if(stroke){ctx.strokeStyle=stroke; ctx.lineWidth=1.2; ctx.stroke();}};
+  poly(mirror(g.wing),col,null,0.22); poly(mirror(g.wing),null,col);
+  g.tl.forEach(t=>poly(mirror(t),css('--tailfill'),ink));
+  if(g.cn) poly(mirror(g.cn),css('--canfill'),ink);
+  if(g.wl){ poly(g.wl,col,col,0.4); poly(g.wl.map(([x,y])=>[-x,y]),col,col,0.4); }
+  poly(mirror(g.fus),css('--body'),ink);
+  // MAC on the right wing
+  const xac=g.xmac+R.hacE*g.mac, xcg=g.xmac+st.h*g.mac;
+  ctx.strokeStyle=ink; ctx.lineWidth=2.4; ctx.beginPath(); { const [a,b]=P(g.ymac,g.xmac), [c,d]=P(g.ymac,g.xmac+g.mac); ctx.moveTo(a,b); ctx.lineTo(c,d); } ctx.stroke();
+  ctx.strokeStyle=ink2; ctx.lineWidth=0.8; ctx.setLineDash([2,3]); ctx.beginPath();
+  [xac,xcg].forEach(yy=>{const [a,b]=P(0,yy),[c,d]=P(g.ymac,yy); ctx.moveTo(a,b); ctx.lineTo(c,d);}); ctx.stroke(); ctx.setLineDash([]);
+  if(R.tl){ const xn=g.xmac+R.hn*g.mac, [a,b]=P(0,xn), gd=css('--good'); ctx.fillStyle=gd; ctx.beginPath(); ctx.moveTo(a,b-6); ctx.lineTo(a+6,b); ctx.lineTo(a,b+6); ctx.lineTo(a-6,b); ctx.closePath(); ctx.fill();
+    ctx.textAlign='left'; halo(ctx,'h_{n}',a+9,b+4,gd); }
+  { const [a,b]=P(0,xcg); cgSym(ctx,a,b,small?5:6,ink,bg); const [c,d]=P(0,xac); tri(ctx,c,d-(small?3:4),small?9:11,col,bg); }
+  ctx.textAlign='center'; halo(ctx,AC[ac].short,cx,Math.max(fs,oy-4),col);
+  // enlarged MAC bar
+  const bx0=stack?20:W*0.55, bx1=stack?W-20:W-24, by=stack?H*0.72:H*0.48;
+  const BX=f=>bx0+f*(bx1-bx0);
+  ctx.textAlign='left'; ctx.fillStyle=ink; ctx.font=`600 ${fs+1}px ${css('--body-f')}`;
+  ctx.fillText('MAC enlarged (fraction of c)',bx0,by-(small?34:46)); ctx.font=`${fs}px ${css('--body-f')}`;
+  ctx.strokeStyle=ink; ctx.lineWidth=2.6; ctx.beginPath(); ctx.moveTo(BX(0),by); ctx.lineTo(BX(1),by); ctx.stroke();
+  ctx.lineWidth=1; ctx.fillStyle=ink2; ctx.textAlign='center';
+  for(const f of [0,0.25,0.5,0.75,1]){ ctx.beginPath(); ctx.moveTo(BX(f),by-5); ctx.lineTo(BX(f),by+5); ctx.stroke(); ctx.fillText(f,BX(f),by+20); }
+  if(sup){ tri(ctx,BX(st.hac),by-12,12,null,col); ctx.strokeStyle=col; ctx.lineWidth=1.4; ctx.beginPath(); ctx.moveTo(BX(st.hac)+8,by-14); ctx.lineTo(BX(R.hacE)-8,by-14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(BX(R.hacE)-8,by-14); ctx.lineTo(BX(R.hacE)-14,by-18); ctx.lineTo(BX(R.hacE)-14,by-10); ctx.closePath(); ctx.fillStyle=col; ctx.fill(); }
+  tri(ctx,BX(Math.min(1,R.hacE)),by-12,14,col,bg);
+  cgSym(ctx,BX(st.h),by,small?6:7,ink,bg);
+  if(R.tl){ const gd=css('--good'), xn=BX(Math.min(1.08,Math.max(-0.05,R.hn))); ctx.fillStyle=gd; ctx.beginPath(); ctx.moveTo(xn,by-7); ctx.lineTo(xn+7,by); ctx.lineTo(xn,by+7); ctx.lineTo(xn-7,by); ctx.closePath(); ctx.fill();
+    ctx.textAlign='center'; halo(ctx,'h_{n}',xn,by-12,gd); }
+  ctx.textAlign='left';
+  halo(ctx,`ac ${R.hacE.toFixed(2)}${sup?' (supersonic)':''}`,bx0,by+(small?40:46),col);
+  halo(ctx,`cg ${st.h.toFixed(2)}  →  ${R.dh>=0?'cg aft of ac':'cg ahead of ac'} by ${Math.abs(R.dh).toFixed(2)} c = ${Math.abs(R.dh*AC[ac].MAC).toFixed(3)} m`,bx0,by+(small?40:46)+fs+6,ink);
+  halo(ctx,'triangle: wing-body ac · quartered circle: cg'+(R.tl?' · diamond: h_{n}':''),bx0,by+(small?40:46)+2*(fs+6),ink2);
+  if(R.tl) halo(ctx,`neutral point h_{n} ${R.hn.toFixed(3)} · static margin ${mn(R.SM,3)} = ${mn(R.SM*AC[ac].MAC,2)} m`,bx0,by+(small?40:46)+3*(fs+6),css('--good'));
+  if(!stack){ ctx.textAlign='left'; halo(ctx,'own schematic drawing, scaled to fit',8,H-8,ink2); }
+}
+
+const redraw=()=>{drawPlot(); drawPlan();};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',redraw);
+new ResizeObserver(()=>{A1.resize(); drawPlot();}).observe(A1.cv);
+new ResizeObserver(()=>{B1.resize(); drawPlan();}).observe(B1.cv);
+// ---------------- init: worked example 1 (737-800 at alpha_a = 6 deg)
+applyPreset('737');
+window.__wb={solve,AC,planform};
+})();
+</script>
+</html>

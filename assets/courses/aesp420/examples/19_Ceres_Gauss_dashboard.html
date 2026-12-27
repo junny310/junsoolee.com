@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gauss &amp; Ceres: Gibbs on a Short Arc</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --sun:#D99A00; --ceres:#16202C; --fit:rgba(194,65,12,0.28); --onaccent:#FFFFFF;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --sun:#F2C14E; --ceres:#E5EAF1; --fit:rgba(240,138,75,0.30); --onaccent:#141B24;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --sun:#F2C14E; --ceres:#E5EAF1; --fit:rgba(240,138,75,0.30); --onaccent:#141B24;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 12px var(--body);background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px;max-width:calc(100% - 20px)}
+.readouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0;background:var(--panel);border-top:1px solid var(--line);overflow:hidden}
+.ro{background:var(--panel);padding:9px 12px;min-width:0;box-shadow:1px 0 0 var(--line),0 1px 0 var(--line)}
+.ro .k{font:600 11px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .k .sym{text-transform:none;font-style:italic;letter-spacing:0}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable th{font:600 12px var(--mono);color:var(--ink2);text-align:right;padding:2px 0;border-bottom:1px solid var(--line)}
+.ctable th:first-child{text-align:left}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft);text-align:right} .ctable td:first-child{text-align:left}
+.ctable tr.cur td{color:var(--accent);font-weight:500}
+.ctable td.ceil{color:var(--ink2);font-style:italic}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+.stage>.legend{position:static;max-width:none;border-radius:0;border-top:1px solid var(--line);background:var(--panel);padding:5px 12px}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Gauss &amp; Ceres: Gibbs on a Short Arc</h1>
+    <p class="sub">Three heliocentric position vectors of Ceres, taken over an arc like Piazzi's six weeks in 1801, go into Gibbs' method. Without noise the orbit comes back exactly. Add realistic measurement noise and see what a short arc does to the recovered elements.</p>
+  </div>
+  <div class="units">μ☉ = 1.32712×10¹¹ km³/s²<br>1 AU = 149,597,871 km</div>
+</header>
+
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Examples</span>
+  <button id="p-clean" data-p="clean">No noise (41 d)</button>
+  <button id="p-piazzi" data-p="piazzi">Piazzi arc 41 d + noise</button>
+  <button id="p-year" data-p="year">One-year arc + noise</button>
+  <button id="p-short" data-p="short">10 d arc + noise</button>
+</div>
+
+<div class="main">
+  <section class="stage" aria-label="Orbit view">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Ecliptic-plane view: Sun, Earth's orbit, Ceres's true orbit, the three observation points and the orbits recovered by Gibbs' method."></canvas>
+      <div class="overlay" role="group" aria-label="View">
+        <button class="chip" id="v-all" aria-pressed="true">Whole orbit</button>
+        <button class="chip" id="v-arc" aria-pressed="false">Zoom on the arc</button>
+      </div>
+    </div>
+    <div class="legend" id="legend">ecliptic plane (x, y) in AU</div>
+    <div class="readouts" aria-live="polite">
+      <div class="ro"><div class="k">Result</div><div class="v" id="r-out"><span class="pill neutral">—</span></div><div class="n" id="r-outn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Semimajor axis <span class="sym">a</span></div><div class="v" id="r-a">—</div><div class="n" id="r-an">&nbsp;</div></div>
+      <div class="ro"><div class="k">Eccentricity <span class="sym">e</span></div><div class="v" id="r-e">—</div><div class="n" id="r-en">&nbsp;</div></div>
+      <div class="ro"><div class="k">Inclination <span class="sym">i</span></div><div class="v" id="r-i">—</div><div class="n" id="r-in">&nbsp;</div></div>
+      <div class="ro"><div class="k">RAAN <span class="sym">Ω</span></div><div class="v" id="r-W">—</div><div class="n" id="r-Wn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Arg. of perihelion <span class="sym">ω</span></div><div class="v" id="r-w">—</div><div class="n" id="r-wn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Ang. momentum <span class="sym">h</span></div><div class="v" id="r-h">—</div><div class="n" id="r-hn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Period <span class="sym">T</span></div><div class="v" id="r-T">—</div><div class="n" id="r-Tn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Arc swept <span class="sym">r₁→r₃</span></div><div class="v" id="r-arc">—</div><div class="n" id="r-arcn">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Observations</h2>
+      <div class="field"><label for="arc">Arc length (days)</label><input type="number" id="arc-n" step="1" min="2" max="800" aria-label="Arc length value in days"><input type="range" id="arc" min="2" max="800" step="1"><div class="hint">Three positions at t = 0, arc/2 and arc. Piazzi followed Ceres for about 41 days.</div></div>
+      <div class="field"><label for="m1">Start mean anomaly M₁ (deg)</label><input type="number" id="m1-n" step="1" min="0" max="359" aria-label="Start mean anomaly value"><input type="range" id="m1" min="0" max="359" step="1"><div class="hint">Where on the orbit the arc starts (100° is the slide case, a representative choice).</div></div>
+    </div>
+    <div class="card">
+      <h2>Measurement noise</h2>
+      <div class="seg" role="group" aria-label="Noise">
+        <button id="n-off" aria-pressed="true">No noise</button>
+        <button id="n-on" aria-pressed="false">Add noise</button>
+      </div>
+      <div class="field"><label for="lg">Relative noise, log₁₀</label><input type="number" id="lg-n" step="0.25" min="-6" max="-2" aria-label="log10 of relative noise"><input type="range" id="lg" min="-6" max="-2" step="0.25"><div class="hint" id="lg-hint">&nbsp;</div></div>
+      <div class="field"><label for="nt">Monte-Carlo trials</label><input type="number" id="nt-n" step="1" min="1" max="200" aria-label="Number of Monte-Carlo trials"><input type="range" id="nt" min="1" max="200" step="1"></div>
+      <p class="note">Each component of each position gets Gaussian noise with σ = (relative noise)·|r|. Same seeded random numbers as the MATLAB script (Park–Miller + Box–Muller, seed 12345), so the numbers match the slides.</p>
+    </div>
+    <div class="card">
+      <h2>Error vs arc length</h2>
+      <table class="ctable" id="etab" aria-label="Median errors of the recovered elements for several arc lengths at the current noise level"></table>
+      <p class="note" id="etab-note">&nbsp;</p>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <p class="note">With perfect vectors Gibbs is exact for any arc. With noise, the short arc is the problem: over 41 days Ceres sweeps only about 8° around the Sun, so the three vectors are nearly parallel and the cross products in N, D and S are small differences of large numbers. The noise then dominates, e and ω are the first to go, and some trials give no bound orbit at all. Stretch the arc to a year and the same noise barely matters. Gauss faced the harder version (angles only, about 3° of sky motion), which is why his 1801 prediction was such a feat, and why he went on to use many observations with least squares.</p>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: two-body heliocentric Kepler orbit, Ceres elements a = 2.77 AU, e = 0.0785, i = 10.6°, Ω = 80.3°, ω = 73.6° (approximate modern ecliptic values), M₁ = 100° (representative). Noise is added directly to the position vectors; real 1801 data were angles only (right ascension and declination), which is harder. Medians are over the trials that give a bound orbit. Companion to the AESP 420 lecture on orbit determination (11/12), Curtis Algorithms 5.1 (Gibbs) and 4.2 (elements from state).</p>
+</div>
+
+<script>
+(()=>{
+const MU=1.32712e11, AU=149597871, DAY=86400, D2R=Math.PI/180;
+const TRUE={aAU:2.77,e:0.0785,i:10.6,W:80.3,w:73.6};
+const ARCS=[5,10,20,41,100,365];
+// ---------------- vector helpers
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const nrm=a=>Math.sqrt(dot(a,a));
+const add=(...vs)=>vs.reduce((s,v)=>[s[0]+v[0],s[1]+v[1],s[2]+v[2]],[0,0,0]);
+const sc=(k,a)=>[k*a[0],k*a[1],k*a[2]];
+// ---------------- truth
+const a0=TRUE.aAU*AU, e0=TRUE.e, nMean=Math.sqrt(MU/a0**3), T0=2*Math.PI/nMean, h0=Math.sqrt(MU*a0*(1-e0*e0));
+function Qmat(W,i,w){ // perifocal -> ecliptic (columns p, q, w-hat)
+  const cW=Math.cos(W),sW=Math.sin(W),ci=Math.cos(i),si=Math.sin(i),cw=Math.cos(w),sw=Math.sin(w);
+  return [[cW*cw-sW*sw*ci,-cW*sw-sW*cw*ci,sW*si],[sW*cw+cW*sw*ci,-sW*sw+cW*cw*ci,-cW*si],[sw*si,cw*si,ci]];
+}
+const mv=(Q,v)=>[Q[0][0]*v[0]+Q[0][1]*v[1]+Q[0][2]*v[2],Q[1][0]*v[0]+Q[1][1]*v[1]+Q[1][2]*v[2],Q[2][0]*v[0]+Q[2][1]*v[1]+Q[2][2]*v[2]];
+const Q0=Qmat(TRUE.W*D2R,TRUE.i*D2R,TRUE.w*D2R);
+function posAt(M1deg,tSec){
+  const M=M1deg*D2R+nMean*tSec; let E=M;
+  for(let k=0;k<30;k++) E=E-(E-e0*Math.sin(E)-M)/(1-e0*Math.cos(E));
+  let th=2*Math.atan(Math.sqrt((1+e0)/(1-e0))*Math.tan(E/2)); th=((th%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+  const r=h0*h0/MU/(1+e0*Math.cos(th));
+  return mv(Q0,[r*Math.cos(th),r*Math.sin(th),0]);
+}
+// ---------------- Gibbs (Curtis Alg. 5.1)
+function gibbs(r1,r2,r3){
+  const n1=nrm(r1),n2=nrm(r2),n3=nrm(r3);
+  const N=add(sc(n1,cross(r2,r3)),sc(n2,cross(r3,r1)),sc(n3,cross(r1,r2)));
+  const D=add(cross(r1,r2),cross(r2,r3),cross(r3,r1));
+  const S=add(sc(n2-n3,r1),sc(n3-n1,r2),sc(n1-n2,r3));
+  const ND=dot(N,D); if(!(ND>0)) return null;
+  return sc(Math.sqrt(MU/ND),add(sc(1/n2,cross(D,r2)),S));
+}
+// ---------------- elements from state (Curtis Alg. 4.2, quadrants by atan2 about h)
+const m2p=x=>((x%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+function coe(r,v){
+  const rr=nrm(r), H=cross(r,v), hh=nrm(H);
+  const E=sc(1/MU,add(sc(dot(v,v)-MU/rr,r),sc(-dot(r,v),v))), ee=nrm(E);
+  const N=cross([0,0,1],H);
+  const angAbout=(p,q)=>m2p(Math.atan2(dot(cross(p,q),H)/hh,dot(p,q)));
+  return {h:hh,e:ee,i:Math.acos(H[2]/hh),W:m2p(Math.atan2(N[1],N[0])),w:angAbout(N,E),th:angAbout(E,r),a:hh*hh/MU/(1-ee*ee)};
+}
+// ---------------- seeded normals (Park-Miller + Box-Muller, cosine branch)
+function normals(n,seed){ const P=2147483647; let x=seed; const z=new Float64Array(n);
+  for(let k=0;k<n;k++){ x=(16807*x)%P; const u1=x/P; x=(16807*x)%P; const u2=x/P; z[k]=Math.sqrt(-2*Math.log(u1))*Math.cos(2*Math.PI*u2);} return z; }
+const median=a=>{ if(!a.length) return NaN; const s=[...a].sort((p,q)=>p-q), m=s.length>>1; return s.length%2? s[m] : (s[m-1]+s[m])/2; };
+const wrap=d=>Math.abs((((d+180)%360)+360)%360-180);
+function runCase(arc,M1,rel,Nt){
+  const R=[0,arc/2,arc].map(t=>posAt(M1,t*DAY));
+  if(!(rel>0)){ const v=gibbs(...R); return {R,fits:v?[coe(R[1],v)]:[],fail:v?0:1,N:1}; }
+  const z=normals(9*Nt,12345), fits=[]; let fail=0;
+  for(let j=0;j<Nt;j++){
+    const Rn=R.map((r,k)=>{const s=rel*nrm(r); return [r[0]+s*z[9*j+3*k],r[1]+s*z[9*j+3*k+1],r[2]+s*z[9*j+3*k+2]];});
+    const v=gibbs(...Rn); if(!v){fail++; continue;}
+    const c=coe(Rn[1],v); if(!(c.e<1)){fail++; continue;}
+    fits.push(c);
+  }
+  return {R,fits,fail,N:Nt};
+}
+function errs(fits){
+  return {a:median(fits.map(c=>Math.abs(c.a/a0-1)*100)), e:median(fits.map(c=>Math.abs(c.e-e0))),
+    i:median(fits.map(c=>Math.abs(c.i/D2R-TRUE.i))), W:median(fits.map(c=>wrap(c.W/D2R-TRUE.W))), w:median(fits.map(c=>wrap(c.w/D2R-TRUE.w))),
+    h:median(fits.map(c=>Math.abs(c.h/h0-1)*100))};
+}
+// ---------------- formatting
+const g3=x=>{ if(!isFinite(x)) return '—'; if(x===0) return '0'; const a=Math.abs(x);
+  if(a>=1e-3 && a<1e5){ const d=Math.max(0,2-Math.floor(Math.log10(a))); return (+x.toPrecision(3)).toFixed(d); }
+  return x.toExponential(2).replace('e','e'); };
+const fexp=x=>{const s=x.toExponential(4).split('e'); return s[0]+'×10'+sup(+s[1]);};
+const sup=n=>String(n).replace(/-/g,'⁻').replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+
+// ---------------- UI state
+const $=id=>document.getElementById(id);
+const st={arc:41,m1:100,noise:false,lg:-4,nt:50,view:'all'};
+let res=null;
+function bind(id,key,fmt){
+  const r=$(id), n=$(id+'-n');
+  const set=v=>{v=+v; const lo=+n.min, hi=+n.max; if(!isFinite(v)) v=lo; v=Math.min(hi,Math.max(lo,v)); st[key]=v; r.value=v; n.value=fmt?fmt(v):v;};
+  r.addEventListener('input',()=>{set(r.value); clearPreset(); schedule();});
+  n.addEventListener('change',()=>{set(n.value); clearPreset(); schedule();});
+  return set;
+}
+const setArc=bind('arc','arc'), setM1=bind('m1','m1'), setLg=bind('lg','lg',v=>v.toFixed(2)), setNt=bind('nt','nt');
+function setNoise(on){ st.noise=on; $('n-on').setAttribute('aria-pressed',on); $('n-off').setAttribute('aria-pressed',!on); }
+$('n-on').onclick=()=>{setNoise(true); clearPreset(); compute();};
+$('n-off').onclick=()=>{setNoise(false); clearPreset(); compute();};
+function setView(v){ st.view=v; $('v-all').setAttribute('aria-pressed',v==='all'); $('v-arc').setAttribute('aria-pressed',v==='arc'); draw(); }
+$('v-all').onclick=()=>setView('all'); $('v-arc').onclick=()=>setView('arc');
+function clearPreset(){ document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false')); }
+let timer=null; function schedule(){ clearTimeout(timer); timer=setTimeout(compute,120); }
+
+// ---------------- compute + readouts
+function compute(){
+  const rel=st.noise?Math.pow(10,st.lg):0;
+  res=runCase(st.arc,st.m1,rel,st.nt);
+  const R=res.R, ang=(a,b)=>Math.acos(Math.max(-1,Math.min(1,dot(a,b)/nrm(a)/nrm(b))))/D2R, sw=ang(R[0],R[1])+ang(R[1],R[2]);
+  $('lg-hint').textContent=`σ = ${g3(Math.pow(10,st.lg))}·|r| ≈ ${Math.round(Math.pow(10,st.lg)*2.8*AU).toLocaleString('en-US')} km at 2.8 AU (as a direction ≈ ${Math.round(Math.pow(10,st.lg)*206265)}–${Math.round(Math.SQRT2*Math.pow(10,st.lg)*206265)}″)`+(st.noise?'':' — noise is off');
+  const f=res.fits, ok=f.length;
+  const med=k=>median(f.map(c=>c[k]));
+  const E=ok?errs(f):null;
+  const noisy=rel>0;
+  const tag=(x,unit)=> noisy? `median |error| ${g3(x)}${unit}` : 'recovered exactly';
+  if(!ok){ ['a','e','i','W','w','h','T'].forEach(k=>{$('r-'+k).textContent='—'; $('r-'+k+'n').textContent='no bound orbit in any trial';}); }
+  else{
+    const aAU=med('a')/AU;
+    $('r-a').textContent=aAU.toFixed(3)+' AU'; $('r-an').textContent=`true ${TRUE.aAU.toFixed(3)} · `+tag(E.a,' %');
+    $('r-e').textContent=med('e').toFixed(4); $('r-en').textContent=`true ${TRUE.e.toFixed(4)} · `+tag(E.e,'');
+    $('r-i').textContent=(med('i')/D2R).toFixed(2)+'°'; $('r-in').textContent=`true ${TRUE.i.toFixed(2)}° · `+tag(E.i,'°');
+    $('r-W').textContent=(med('W')/D2R).toFixed(2)+'°'; $('r-Wn').textContent=`true ${TRUE.W.toFixed(2)}° · `+tag(E.W,'°');
+    $('r-w').textContent=(med('w')/D2R).toFixed(2)+'°'; $('r-wn').textContent=`true ${TRUE.w.toFixed(2)}° · `+tag(E.w,'°');
+    $('r-h').textContent=fexp(med('h'))+' km²/s'; $('r-hn').textContent=`true ${fexp(h0)} · `+tag(E.h,' %');
+    const Tm=median(f.map(c=>2*Math.PI*Math.sqrt(c.a**3/MU)))/DAY;
+    $('r-T').textContent=Tm.toFixed(1)+' d'; $('r-Tn').textContent=`${(Tm/365.25).toFixed(3)} yr · true ${(T0/DAY).toFixed(1)} d (${(T0/DAY/365.25).toFixed(3)} yr)`;
+  }
+  $('r-arc').textContent=sw.toFixed(2)+'°'; $('r-arcn').textContent=`heliocentric, over ${st.arc} d`;
+  let o;
+  if(!noisy) o=ok?['good','Exact recovery']:['bad','Gibbs failed'];
+  else{ const fr=res.fail/res.N;
+    if(!ok) o=['bad','No bound orbit'];
+    else if(fr>0 || E.a>5) o=['bad','Ill-conditioned'];
+    else if(E.a>0.5) o=['warn','Poorly determined'];
+    else o=['good','Well determined']; }
+  $('r-out').innerHTML=`<span class="pill ${o[0]}">${o[1]}</span>`;
+  $('r-outn').textContent= noisy? `${res.N} trial${res.N===1?'':'s'}, ${res.fail} with no bound orbit · values shown = medians of the recovered elements; notes = median |error|` : 'perfect position vectors';
+  table(rel);
+  draw();
+}
+function table(rel){
+  let html='<tr><th scope="col">Arc</th><th scope="col">|Δa|/a</th><th scope="col">|Δe|</th><th scope="col">|Δω|</th><th scope="col">fail</th></tr>';
+  if(!(rel>0)){ $('etab').innerHTML=html+'<tr><td colspan="5" style="text-align:left">No noise: every arc is exact.</td></tr>'; $('etab-note').textContent='Turn noise on to see the arc-length effect.'; return; }
+  const arcs=[...ARCS]; if(!arcs.includes(st.arc)) { arcs.push(st.arc); arcs.sort((p,q)=>p-q); }
+  for(const A of arcs){ const c=runCase(A,st.m1,rel,st.nt), E=c.fits.length?errs(c.fits):null;
+    html+=`<tr${A===st.arc?' class="cur"':''}><td>${A} d</td><td${E&&E.a>=40?' class="ceil"':''}>${E?g3(E.a)+' %':'—'}</td><td>${E?g3(E.e):'—'}</td><td>${E?g3(E.w)+'°':'—'}</td><td>${c.fail}/${c.N}</td></tr>`; }
+  $('etab').innerHTML=html;
+  $('etab-note').textContent=`Medians over ${st.nt} trial${st.nt===1?'':'s'} at relative noise 10${sup(st.lg)}; highlighted row = current arc. Grey italic (≥ 40 %): saturated, no information — the Gibbs speed comes out far below circular, so a is pushed toward its minimum r/2 and |Δa|/a caps near ${Math.round(100*(1-nrm(runCase(st.arc,st.m1,0,1).R[1])/2/a0))} % (= 1 − r₂/2a for this start point).`;
+}
+
+// ---------------- drawing
+const cv=$('cv'), ctx=cv.getContext('2d'); let W=0,H=0,DPR=1;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function resize(){ const r=cv.getBoundingClientRect(); DPR=window.devicePixelRatio||1; W=r.width; H=r.height; cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR); draw(); }
+function orbitPts(c,n){ // ellipse from elements, ecliptic x,y in AU
+  const Q=Qmat(c.W,c.i,c.w), p=c.h*c.h/MU, out=[];
+  for(let k=0;k<=n;k++){ const th=2*Math.PI*k/n, r=p/(1+c.e*Math.cos(th)); const x=mv(Q,[r*Math.cos(th),r*Math.sin(th),0]); out.push([x[0]/AU,x[1]/AU]); }
+  return out;
+}
+function draw(){
+  if(!W||!res) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const R=res.R.map(r=>[r[0]/AU,r[1]/AU]);
+  let cx=0.19,cy=-0.10,span=7.0;
+  if(st.view==='arc'){ const xs=R.map(p=>p[0]), ys=R.map(p=>p[1]); cx=(Math.min(...xs)+Math.max(...xs))/2; cy=(Math.min(...ys)+Math.max(...ys))/2;
+    span=Math.max(0.35,1.5*Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))); }
+  const s=Math.min(W,H)/span, X=x=>W/2+(x-cx)*s, Y=y=>H/2-(y-cy)*s;
+  // grid (1 AU, or 0.1 AU when zoomed)
+  const g=span>3?1:span>0.8?0.2:0.05; ctx.strokeStyle=css('--grid'); ctx.lineWidth=1; ctx.beginPath();
+  for(let x=Math.floor((cx-W/2/s)/g)*g;x<cx+W/2/s;x+=g){ctx.moveTo(X(x),0);ctx.lineTo(X(x),H);}
+  for(let y=Math.floor((cy-H/2/s)/g)*g;y<cy+H/2/s;y+=g){ctx.moveTo(0,Y(y));ctx.lineTo(W,Y(y));} ctx.stroke();
+  const path=(pts)=>{ctx.beginPath(); pts.forEach((p,k)=>k?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1]))); ctx.stroke();};
+  // Earth orbit
+  ctx.strokeStyle=css('--earth'); ctx.lineWidth=1.4; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.arc(X(0),Y(0),s,0,7); ctx.stroke(); ctx.setLineDash([]);
+  // recovered orbits
+  const fits=res.fits.slice(0,80); ctx.strokeStyle= st.noise? css('--fit') : css('--accent'); ctx.lineWidth= st.noise?1:3;
+  for(const c of fits){ if(c.a/AU>40) continue; path(orbitPts(c,360)); }
+  // true orbit
+  ctx.strokeStyle=css('--ceres'); ctx.lineWidth=1.4; ctx.setLineDash(st.noise?[]:[6,5]);
+  path(orbitPts({h:h0,e:e0,i:TRUE.i*D2R,W:TRUE.W*D2R,w:TRUE.w*D2R},720)); ctx.setLineDash([]);
+  // Sun
+  ctx.fillStyle=css('--sun'); ctx.beginPath(); ctx.arc(X(0),Y(0),6,0,7); ctx.fill();
+  ctx.fillStyle=css('--ink2'); ctx.font='12px '+css('--body'); ctx.textAlign='center';
+  if(st.view==='all'){ ctx.fillText('Sun',X(0),Y(0)+20); ctx.fillText('Earth orbit',X(0),Y(-1)+16); }
+  // observation points
+  ctx.fillStyle=css('--lp'); ctx.font='600 12px '+css('--body'); ctx.textAlign='left';
+  R.forEach((p,k)=>{ ctx.beginPath(); ctx.rect(X(p[0])-4,Y(p[1])-4,8,8); ctx.fill(); if(st.view==='arc') ctx.fillText('r'+(k+1),X(p[0])+7,Y(p[1])-6); });
+  if(st.view==='all'){ ctx.textAlign='center'; if(st.arc<100){ const p=R[1]; ctx.fillText('r₁ r₂ r₃',X(p[0]),Y(p[1])+20); } else R.forEach((p,k)=>{ const u=1+20/s/Math.hypot(p[0],p[1]); ctx.fillText('r'+'₁₂₃'[k],X(p[0]*u),Y(p[1]*u)+4); }); }
+  $('legend').textContent=`ecliptic x–y, AU · ${st.noise?'solid':'dashed'} line: true orbit · orange: ${st.noise?Math.min(80,res.fits.length)+' recovered (noisy) orbits':'Gibbs orbit'} · blue dashed: Earth · red: r₁–r₃`;
+}
+// ---------------- presets
+const PRE={ clean:{arc:41,m1:100,noise:false,lg:-4,nt:50,view:'all'}, piazzi:{arc:41,m1:100,noise:true,lg:-4,nt:50,view:'all'},
+  year:{arc:365,m1:100,noise:true,lg:-4,nt:50,view:'all'}, short:{arc:10,m1:100,noise:true,lg:-4,nt:50,view:'all'} };
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{ const p=PRE[b.dataset.p];
+  document.querySelectorAll('.presets button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+  setArc(p.arc); setM1(p.m1); setLg(p.lg); setNt(p.nt); setNoise(p.noise); st.view=p.view; setView(p.view); compute(); });
+new ResizeObserver(resize).observe(cv);
+setArc(st.arc); setM1(st.m1); setLg(st.lg); setNt(st.nt); setNoise(false); $('p-clean').setAttribute('aria-pressed','true');
+compute(); requestAnimationFrame(resize);
+window.__ceres={runCase,errs,gibbs,coe,posAt,normals};
+})();
+</script>
+</html>

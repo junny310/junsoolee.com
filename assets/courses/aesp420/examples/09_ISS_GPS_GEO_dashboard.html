@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Altitude Lab</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E; --on-accent:#FFFFFF;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --on-accent:#141B24;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --on-accent:#141B24;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%;touch-action:auto;cursor:grab}
+canvas:active{cursor:grabbing}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 12px var(--body);background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent)}
+.timebar output{font:12px var(--mono);min-width:92px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 12px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;background:var(--soft);padding:3px;border-radius:8px}
+.tabs button{flex:1;font:600 13px var(--body);border:0;background:transparent;color:var(--ink2);padding:6px 4px;border-radius:6px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .field{grid-template-columns:1fr;margin:0}
+.switch{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-weight:500}
+.switch input{accent-color:var(--accent);width:16px;height:16px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.run{width:100%;font:600 14px var(--body);padding:9px;border-radius:8px;border:0;background:var(--ink);color:var(--panel);cursor:pointer;margin-top:4px}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+.views{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:1px;background:var(--line)}
+@media (max-width:700px){.views{grid-template-columns:1fr}}
+.canvasbox.sq{aspect-ratio:1/1}
+.canvasbox.map{aspect-ratio:auto;min-height:220px}
+@media (max-width:700px){.canvasbox.map{aspect-ratio:2/1.2;min-height:0}}
+canvas{cursor:default!important}
+.readouts{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:560px){.readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.ro.wide{grid-column:1/-1}}
+.legend{left:10px;right:auto;bottom:8px}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Orbit Altitude Lab: ISS, GPS and GEO</h1>
+    <p class="sub">Circular orbits around a spherical Earth. Pick an altitude and see the speed, period, round-trip delay and footprint, the orbit to scale, and one day of ground track on the rotating Earth.</p>
+  </div>
+  <div class="units">μ⊕ = 398,600 km³/s² · R⊕ = 6,378 km<br>sidereal day = 86,164.1 s · c = 299,792.458 km/s</div>
+</header>
+
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Examples</span>
+  <button id="p-iss" data-p="iss" aria-pressed="true">ISS</button>
+  <button id="p-hst" data-p="hst" aria-pressed="false">Hubble</button>
+  <button id="p-gps" data-p="gps" aria-pressed="false">GPS</button>
+  <button id="p-geo" data-p="geo" aria-pressed="false">GEO</button>
+  <button id="p-moon" data-p="moon" aria-pressed="false">Moon</button>
+</div>
+
+<div class="main">
+  <section class="stage" aria-label="Orbit views">
+    <div class="views">
+      <div class="canvasbox sq">
+        <canvas id="cv" role="img" aria-label="Orbit to scale around the Earth, seen from above the North Pole, with reference rings at the ISS, GPS and GEO altitudes."></canvas>
+        <div class="legend" id="legend">view from above the North Pole · to scale</div>
+      </div>
+      <div class="canvasbox map">
+        <canvas id="gt" role="img" aria-label="Ground track over one day on a longitude-latitude map."></canvas>
+      </div>
+    </div>
+    <div class="timebar">
+      <button id="play" aria-pressed="false">Play</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time of day">
+      <output id="tnow" for="scrub" aria-live="off">0.0 h</output>
+    </div>
+    <div class="readouts" aria-live="polite">
+      <div class="ro"><div class="k">Altitude</div><div class="v" id="r-h">—</div><div class="n" id="r-hn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Orbit radius r</div><div class="v" id="r-r">—</div><div class="n">R⊕ + altitude</div></div>
+      <div class="ro"><div class="k">Speed v</div><div class="v" id="r-v">—</div><div class="n" id="r-vn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Period T</div><div class="v" id="r-T">—</div><div class="n" id="r-Tn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Orbits per 24 h</div><div class="v" id="r-od">—</div><div class="n">86,400 s / T</div></div>
+      <div class="ro"><div class="k">Round-trip delay</div><div class="v" id="r-dl">—</div><div class="n">up and back, straight down</div></div>
+      <div class="ro"><div class="k">Earth in view</div><div class="v" id="r-vis">—</div><div class="n">of the surface (spherical cap)</div></div>
+      <div class="ro"><div class="k">n / ω⊕</div><div class="v" id="r-nw">—</div><div class="n" id="r-nwn">&nbsp;</div></div>
+      <div class="ro wide"><div class="k">Ground track</div><div class="v" id="r-gt">—</div><div class="n" id="r-gtn">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Orbit</h2>
+      <div class="field"><label for="h" id="h-lab">Altitude (km)</label><input type="number" id="h-n" step="any" min="200" max="400000" aria-labelledby="h-lab"><input type="range" id="h" min="0" max="1000" step="1" aria-labelledby="h-lab"><div class="hint">Log scale, 200 km to 400,000 km above the surface.</div></div>
+      <div class="field"><label for="inc" id="inc-lab">Inclination i (deg)</label><input type="number" id="inc-n" step="0.1" min="0" max="90" aria-labelledby="inc-lab"><input type="range" id="inc" min="0" max="90" step="0.1" aria-labelledby="inc-lab"><div class="hint">Only changes the ground track and the drawing, not v or T.</div></div>
+      <label class="switch"><input type="checkbox" id="rings" checked> Show ISS, GPS and GEO rings</label>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <p class="note">Higher orbits are <b>slower</b> (v = √(μ/r)) and take longer (T ∝ r<sup>3/2</sup>). At GEO the period equals one <b>sidereal</b> day, so with i = 0 the satellite hangs over one point: watch it stay lined up with the Earth marker. GPS goes around exactly twice per sidereal day, so its ground track closes and repeats every day. The ISS moves about 23° west on every pass because the Earth turns under it.</p>
+      <p class="note">Presets: ISS 420 km (representative, 51.6°), Hubble ≈ 520 km (approx., decaying; 28.5°), GPS half a sidereal day (55°), GEO one sidereal day (0°), Moon at 384,400 km from Earth's center (circular approximation, i ≈ 23° representative).</p>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: point-mass Earth, circular orbits, no drag or J2, Earth rotating at ω⊕ = 2π/86,164.1 s. Round-trip delay = 2h/c to the sub-satellite point. Visible fraction = (1 − R⊕/r)/2 (horizon at 0° elevation). Ground track starts at the ascending node over 0° longitude. Orbits per 24 h uses the 86,400-s solar day. The Moon's period here uses μ⊕ only (27.45 d; the real sidereal month is about 27.32 d). Companion to the AESP 420 lecture of 10/27 (circular and elliptical orbits).</p>
+</div>
+
+<script>
+(()=>{
+const MU=398600, RE=6378, TSID=86164.1, C=299792.458, WE=2*Math.PI/TSID, DAY=86400;
+const rOfT=T=>Math.cbrt(MU*(T/(2*Math.PI))**2);
+const PRE={iss:{h:420,inc:51.6}, hst:{h:520,inc:28.5}, gps:{h:rOfT(TSID/2)-RE,inc:55}, geo:{h:rOfT(TSID)-RE,inc:0}, moon:{h:384400-RE,inc:23}};
+const REF=[['ISS',420],['GPS',rOfT(TSID/2)-RE],['GEO',rOfT(TSID)-RE]];
+const st={h:420,inc:51.6,rings:true}; let tday=0, playing=false, lastT=0;
+const $=id=>document.getElementById(id);
+function model(){ const r=RE+st.h, v=Math.sqrt(MU/r), T=2*Math.PI*Math.sqrt(r**3/MU), n=2*Math.PI/T;
+  return {r,v,T,n,od:DAY/T,dl:2*st.h/C,vis:(1-RE/r)/2,nw:n/WE,shift:WE*T*180/Math.PI}; }
+function sig(x,k=4){ if(x===0) return '0'; const d=Math.max(0,k-1-Math.floor(Math.log10(Math.abs(x)))); return (+x.toFixed(d)).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+const km=x=>Math.round(x).toLocaleString('en-US')+' km';
+function fmtT(T){ return T<2*DAY? sig(T/60)+' min' : sig(T/DAY)+' d'; }
+function fmtDelay(s){ return s<1? sig(s*1000)+' ms' : sig(s)+' s'; }
+// log slider 200..400000 km
+const HL=[200,400000], toS=h=>Math.round(1000*Math.log(h/HL[0])/Math.log(HL[1]/HL[0])), fromS=s=>HL[0]*Math.pow(HL[1]/HL[0],s/1000);
+function sync(){ $('h').value=toS(st.h); $('h-n').value=Math.round(st.h); $('inc').value=st.inc; $('inc-n').value=st.inc; $('rings').checked=st.rings; }
+function clearPreset(){ document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false')); }
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+$('h').addEventListener('input',e=>{ st.h=fromS(+e.target.value); clearPreset(); sync(); update(); });
+$('h-n').addEventListener('change',e=>{ const s=e.target.value.trim(), v=+s; if(s!=='' && isFinite(v)) st.h=clamp(v,HL[0],HL[1]); clearPreset(); sync(); update(); });
+$('inc').addEventListener('input',e=>{ st.inc=+e.target.value; clearPreset(); sync(); update(); });
+$('inc-n').addEventListener('change',e=>{ const s=e.target.value.trim(), v=+s; if(s!=='' && isFinite(v)) st.inc=clamp(v,0,90); clearPreset(); sync(); update(); });
+$('rings').addEventListener('change',e=>{ st.rings=e.target.checked; draw(); });
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{ Object.assign(st,PRE[b.dataset.p]);
+  document.querySelectorAll('.presets button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); sync(); update(); });
+function update(){
+  const m=model();
+  $('r-h').textContent=km(st.h); $('r-hn').textContent=sig(st.h/RE,3)+' Earth radii';
+  $('r-r').textContent=km(m.r);
+  $('r-v').textContent=sig(m.v)+' km/s'; $('r-vn').textContent=sig(m.v*3600)+' km/h';
+  $('r-T').textContent=fmtT(m.T); $('r-Tn').textContent=sig(m.T/3600)+' h = '+sig(m.T/TSID)+(Math.abs(m.T/TSID-1)<5e-4?' sidereal day':' sidereal days');
+  $('r-od').textContent=sig(m.od);
+  $('r-dl').textContent=fmtDelay(m.dl);
+  $('r-vis').textContent=sig(m.vis*100)+' %';
+  $('r-nw').textContent=sig(m.nw); $('r-nwn').textContent= m.nw>1? 'orbit faster than Earth turns' : m.nw<1? 'Earth turns faster than the orbit' : 'same rate as Earth';
+  let g, gn;
+  if(Math.abs(m.nw-1)<1e-4 && st.inc<0.05){ g='<span class="pill good">Fixed point</span>'; gn='geostationary: stays over one spot'; }
+  else if(Math.abs(m.nw-1)<1e-4){ g='<span class="pill good">Figure-eight</span>'; gn='geosynchronous but inclined'; }
+  else if(Math.abs(m.nw-Math.round(m.nw))<1e-4 && Math.round(m.nw)>=1){ g='<span class="pill good">Repeats daily</span>'; gn=`${Math.round(m.nw)} orbits per sidereal day`; }
+  else if(m.nw<1){ g=`<span class="pill neutral">${sig((WE-m.n)*DAY*180/Math.PI)}° west/day</span>`; gn='sub-point drifts west: Earth turns faster'; }
+  else if(m.shift>180){ g=`<span class="pill neutral">${sig(360-m.shift)}° east/orbit</span>`; gn=`Earth turns ${sig(m.shift)}° per orbit, so the sub-point drifts east`; }
+  else { g=`<span class="pill neutral">${sig(m.shift)}° west/orbit</span>`; gn='Earth turns this much during one orbit'; }
+  $('r-gt').innerHTML=g; $('r-gtn').textContent=gn;
+  draw();
+}
+// ---------------- drawing
+const cv=$('cv'), ctx=cv.getContext('2d'), gt=$('gt'), gtx=gt.getContext('2d'); let W=0,H=0,GW=0,GH=0,DPR=1;
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function resize(){ DPR=window.devicePixelRatio||1; let r=cv.getBoundingClientRect(); W=r.width; H=r.height; cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  r=gt.getBoundingClientRect(); GW=r.width; GH=r.height; gt.width=Math.round(GW*DPR); gt.height=Math.round(GH*DPR); draw(); }
+// position at time t (s): ascending node on the x axis at t = 0, over longitude 0
+function eci(m,t){ const u=m.n*t, i=st.inc*Math.PI/180; return [m.r*Math.cos(u), m.r*Math.cos(i)*Math.sin(u), m.r*Math.sin(i)*Math.sin(u)]; }
+function subpt(m,t){ const p=eci(m,t), lat=Math.asin(p[2]/m.r); let lon=Math.atan2(p[1],p[0])-WE*t; lon=((lon+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI; return [lon*180/Math.PI, lat*180/Math.PI]; }
+function draw(){ if(!W) return; drawOrbit(); drawMap(); }
+function drawOrbit(){
+  const m=model(), c=ctx, ink=css('--ink'), ink2=css('--ink2'), acc=css('--accent'), earth=css('--earth');
+  c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W,H);
+  const ext=Math.max(m.r*1.08, RE*1.5), S=Math.min(W,H-76)/2/ext, cx=W/2, cy=H/2+4;
+  c.font='11px '+css('--body');
+  if(st.rings){ c.setLineDash([3,4]); c.lineWidth=1; for(const [n,h] of REF){ const rr=(RE+h)*S; if(rr>Math.min(W,H)*0.62) continue; c.strokeStyle=ink2; c.globalAlpha=0.55; c.beginPath(); c.arc(cx,cy,rr,0,7); c.stroke(); c.globalAlpha=1;
+      if(rr>RE*S+10){ c.fillStyle=ink2; c.textAlign='left'; c.fillText(n,cx+rr*0.707+3,cy-rr*0.707-3); } } c.setLineDash([]); }
+  // orbit projected on the equatorial plane: the half below the equator (z < 0) is behind the Earth in this view
+  const ci=Math.cos(st.inc*Math.PI/180), inclined=st.inc>0.05;
+  const half=(u0,u1)=>{ c.beginPath(); for(let k=0;k<=120;k++){ const u=u0+(u1-u0)*k/120, x=m.r*Math.cos(u), y=m.r*ci*Math.sin(u); k?c.lineTo(cx+x*S,cy-y*S):c.moveTo(cx+x*S,cy-y*S); } c.stroke(); };
+  c.strokeStyle=acc; c.lineWidth=1.6; if(inclined) c.setLineDash([5,4]); half(Math.PI,2*Math.PI); c.setLineDash([]);   // far half (drawn first, hidden by the Earth)
+  // Earth (to scale) with a marker at 0 deg longitude that turns with the Earth
+  c.fillStyle=earth; c.beginPath(); c.arc(cx,cy,RE*S,0,7); c.fill();
+  const th=WE*tday; c.strokeStyle='#FFFFFF'; c.lineWidth=2; c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+RE*S*Math.cos(th),cy-RE*S*Math.sin(th)); c.stroke();
+  c.strokeStyle=acc; c.lineWidth=2; half(0,Math.PI);                                                              // near half (z >= 0)
+  if(!inclined){ c.lineWidth=2; half(Math.PI,2*Math.PI); }
+  const p=eci(m,tday), hidden=p[2]<0 && Math.hypot(p[0],p[1])<RE;
+  c.globalAlpha=hidden?0.35:1; c.fillStyle=css('--panel'); c.strokeStyle=acc; c.lineWidth=2.5; c.beginPath(); c.arc(cx+p[0]*S,cy-p[1]*S,5,0,7); c.fill(); c.stroke(); c.globalAlpha=1;
+  c.fillStyle=ink; c.textAlign='left'; c.font='600 11px '+css('--display');
+  c.fillText('SCALE: VIEW WIDTH '+sig(W/S/RE,3)+' R⊕', 10, 16);
+  c.font='11px '+css('--body'); c.fillStyle=ink2; c.fillText('white line: 0° longitude (turns with Earth)',10,31);
+  if(inclined) c.fillText('dashed: south of the equator (hidden only behind the Earth)',10,46);
+}
+function drawMap(){
+  const m=model(), c=gtx, ink2=css('--ink2'), acc=css('--accent'), line=css('--line');
+  c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,GW,GH);
+  const L=34,R=18,T=20,B=20, w=GW-L-R, h=GH-T-B, X=lo=>L+(lo+180)/360*w, Y=la=>T+(90-la)/180*h;
+  c.strokeStyle=line; c.lineWidth=1; c.font='10px '+css('--mono'); c.fillStyle=ink2;
+  for(let lo=-180;lo<=180;lo+=60){ c.beginPath(); c.moveTo(X(lo),T); c.lineTo(X(lo),T+h); c.stroke(); c.textAlign='center'; c.fillText(lo+'°',X(lo),T+h+13); }
+  for(let la=-90;la<=90;la+=30){ c.beginPath(); c.moveTo(L,Y(la)); c.lineTo(L+w,Y(la)); c.stroke(); c.textAlign='right'; c.fillText(la+'°',L-4,Y(la)+3); }
+  c.strokeStyle=ink2; c.beginPath(); c.moveTo(L,Y(0)); c.lineTo(L+w,Y(0)); c.stroke();
+  c.font='600 11px '+css('--display'); c.textAlign='left'; c.fillStyle=css('--ink'); c.fillText('GROUND TRACK, 24 h (longitude vs latitude)',L,13);
+  const N=Math.min(6000,Math.max(600,Math.ceil(m.od*80))); let prev=null;
+  c.lineWidth=1.6;
+  for(const [t0,t1,alpha] of [[0,DAY,0.35],[0,tday,1]]){
+    c.strokeStyle=acc; c.globalAlpha=alpha; c.beginPath(); prev=null;
+    const n=Math.max(2,Math.ceil(N*(t1-t0)/DAY));
+    for(let k=0;k<=n;k++){ const t=t0+(t1-t0)*k/n, q=subpt(m,t); if(prev && Math.abs(q[0]-prev[0])>180) c.moveTo(X(q[0]),Y(q[1])); else if(prev) c.lineTo(X(q[0]),Y(q[1])); else c.moveTo(X(q[0]),Y(q[1])); prev=q; }
+    c.stroke(); }
+  c.globalAlpha=1;
+  const q=subpt(m,tday); c.fillStyle=css('--panel'); c.strokeStyle=acc; c.lineWidth=2.5; c.beginPath(); c.arc(X(q[0]),Y(q[1]),4.5,0,7); c.fill(); c.stroke();
+  const q0=subpt(m,0); c.fillStyle=css('--ink'); c.fillRect(X(q0[0])-3,Y(q0[1])-3,6,6);
+}
+// ---------------- animation: 24 h in 16 s
+function setT(t){ tday=((t%DAY)+DAY)%DAY; $('scrub').value=Math.round(tday/DAY*1000); $('tnow').textContent=(tday/3600).toFixed(1)+' h'; draw(); }
+function tick(ts){ if(!playing) return; if(lastT) setT(tday+(ts-lastT)/16000*DAY); lastT=ts; requestAnimationFrame(tick); }
+$('play').onclick=()=>{ playing=!playing; $('play').textContent=playing?'Pause':'Play'; $('play').setAttribute('aria-pressed',playing); lastT=0; if(playing) requestAnimationFrame(tick); };
+$('scrub').addEventListener('input',e=>{ const f=+e.target.value/1000; if(f>=1){ tday=DAY; $('tnow').textContent='24.0 h'; draw(); } else setT(f*DAY); });
+new ResizeObserver(resize).observe(cv); new ResizeObserver(resize).observe(gt);
+if(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').addEventListener) matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+sync(); update(); setT(0.9*3600);
+window.__orbits={model,PRE,st};
+})();
+</script>
+</html>

@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soyuz fast rendezvous</title>
+<style>
+:root{
+  --on-accent:#FFFFFF; --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --geo:#3F4856; --planet:#9CB9D9;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --on-accent:#141B24; --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --geo:#B8C2CF; --planet:#2F4F74;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --on-accent:#141B24; --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --geo:#B8C2CF; --planet:#2F4F74;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-height:640px;margin-inline:auto;max-width:100%;background:var(--space)}
+.plotbox{position:relative;aspect-ratio:16/5;min-height:190px;max-width:100%;background:var(--panel);border-top:1px solid var(--line)}
+canvas{display:block;width:100%;height:100%;touch-action:auto}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 12px var(--body);background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.timebar output{font:12px var(--mono);min-width:64px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.readouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+@media (max-width:640px){.readouts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ro .k{font:600 11px var(--display);letter-spacing:.1em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:10px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .field{grid-template-columns:1fr;margin:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.run{width:100%;font:600 14px var(--body);padding:9px;border-radius:8px;border:0;background:var(--ink);color:var(--panel);cursor:pointer;margin-top:4px}
+.run[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable th{font:600 11px var(--display);letter-spacing:.06em;color:var(--ink2);text-align:right;padding:2px 0}
+.ctable th:first-child{text-align:left}
+.ctable td{padding:3px 0;border-bottom:1px solid var(--soft);text-align:right} .ctable td:first-child{text-align:left;font-family:var(--body)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.stage>.legend{position:static;max-width:none;border-radius:0;border-top:1px solid var(--line);background:var(--panel);padding:5px 12px}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Soyuz fast rendezvous: phasing</h1>
+    <p class="sub">A chaser in a lower orbit is faster and gains on the ISS every orbit. Choose how many orbits the rendezvous may take and see how far ahead the ISS must be at insertion, how long it takes, and how precise the launch must be.</p>
+  </div>
+  <div class="units">μ = 398,600 km³/s² · R⊕ = 6,378 km<br>ISS 420 km circular · planar two-body</div>
+</header>
+
+<div class="presets" role="group" aria-label="Rendezvous profile presets">
+  <span class="lab">Profiles</span>
+  <button data-p="fast2" aria-pressed="true">2-orbit fast (~3 h)</button>
+  <button data-p="o4" aria-pressed="false">4-orbit (~6 h)</button>
+  <button data-p="c34" aria-pressed="false">34-orbit classic (~2 d)</button>
+  <button data-p="miss" aria-pressed="false">Missed window (+10°)</button>
+</div>
+
+<div class="main">
+  <section class="stage" aria-label="Animation and plots">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Top view of the ISS and Soyuz orbits"></canvas>
+      <div class="overlay">
+        <button class="chip" id="ex" aria-pressed="true">Radial ×10 (not to scale)</button>
+        <button class="chip" id="spd" aria-pressed="false">Faster playback</button>
+      </div>
+    </div>
+    <div class="legend" id="legend" aria-live="off">&nbsp;</div>
+    <div class="timebar">
+      <button id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time since insertion">
+      <output id="tnow" for="scrub" aria-live="off">0.00 h</output>
+    </div>
+    <div class="plotbox">
+      <canvas id="pl" role="img" aria-label="Phase angle versus time"></canvas>
+    </div>
+    <div class="readouts" aria-live="polite">
+      <div class="ro"><div class="k">Gain per orbit</div><div class="v" id="r-dth">—</div><div class="n">2π(1 − T<sub>c</sub>/T<sub>t</sub>)</div></div>
+      <div class="ro"><div class="k">Lead angle</div><div class="v" id="r-lead">—</div><div class="n">π − n<sub>t</sub> t<sub>H</sub></div></div>
+      <div class="ro"><div class="k">Hohmann time</div><div class="v" id="r-tof">—</div><div class="n">half a transfer ellipse</div></div>
+      <div class="ro"><div class="k">Required ISS lead</div><div class="v" id="r-req">—</div><div class="n" id="r-reqn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Initial phase error</div><div class="v" id="r-err">—</div><div class="n" id="r-errn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Time to arrival</div><div class="v" id="r-time">—</div><div class="n" id="r-timen">&nbsp;</div></div>
+      <div class="ro"><div class="k">Δv₁ (raise apogee)</div><div class="v" id="r-dv1">—</div><div class="n">at the phasing orbit</div></div>
+      <div class="ro"><div class="k">Δv₂ (circularize)</div><div class="v" id="r-dv2">—</div><div class="n">at 420 km</div></div>
+      <div class="ro"><div class="k">Hohmann total</div><div class="v" id="r-dvt">—</div><div class="n">same for every N</div></div>
+      <div class="ro"><div class="k">Allowed error</div><div class="v" id="r-tol">—</div><div class="n" id="r-toln">&nbsp;</div></div>
+      <div class="ro"><div class="k">= launch time</div><div class="v" id="r-slip">—</div><div class="n">error ÷ ISS rate n<sub>t</sub></div></div>
+      <div class="ro"><div class="k">Miss at arrival</div><div class="v" id="r-miss">—</div><div class="n" id="r-out">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Profile</h2>
+      <div class="field"><label for="N">Number of orbits N</label><input type="number" id="N-n" step="1" min="1" max="34" aria-label="Number of orbits value"><input type="range" id="N" min="1" max="34" step="1"><div class="hint">N − ½ phasing revolutions, then a ½-revolution Hohmann transfer.</div></div>
+      <div class="field"><label for="hc">Insertion (phasing) altitude (km)</label><input type="number" id="hc-n" step="5" min="180" max="400" aria-label="Insertion altitude value in km"><input type="range" id="hc" min="180" max="400" step="5"><div class="hint">220 km = circle with the same period as a 200 × 240 km orbit.</div></div>
+    </div>
+    <div class="card">
+      <h2>Launch timing</h2>
+      <div class="field"><label for="ph">ISS ahead at insertion φ₀ (deg)</label><input type="number" id="ph-n" step="0.01" min="0" max="360" aria-label="Initial phase angle value in degrees"><input type="range" id="ph" min="0" max="360" step="0.01"><div class="hint" id="ph-hint">&nbsp;</div></div>
+      <button class="run" id="lock" aria-pressed="true">Launch on time (φ₀ = required, locked)</button>
+      <div class="field" style="margin-top:12px"><label for="bud">Extra phasing budget Δv<sub>b</sub> (m/s)</label><input type="number" id="bud" step="1" min="0" max="200"><div class="hint">Split into two tangential burns that change the drift rate for the N − ½ phasing revolutions.</div></div>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <p class="note" style="margin-top:0">The Hohmann Δv is the same for every N: a longer profile does not save fuel here, it buys <b>tolerance</b>. With 2 orbits a 10 m/s budget absorbs only about ±1° of phase error, about 16 s of launch time. Try the missed-window preset: fixing 10° within 2 orbits would need about 96 m/s and a perigee near 60 km (estimate). With 34 orbits the same budget absorbs about ±23°. Toggle the radial exaggeration: at true scale the two orbits almost overlap.</p>
+      <p class="note">Real profiles use several phasing burns, an elliptical insertion orbit, J2 and drag; this is the planar intro model.</p>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: planar two-body; ISS on a 420 km circle; Soyuz on a circle at the insertion altitude, then a Hohmann transfer that starts after N − ½ revolutions; impulsive burns. Required phase φ₀ = θ_lead + (N − ½)Δθ_rev. Tolerance: |n(v_c + Δv_b/2) − n_c|·(N − ½)T_c. Recovery Δv: the drift orbit that absorbs the error in the same time (two equal burns); it is flagged red (not possible) when its perigee would fall below 150 km (re-entry) or its apoapsis would reach the ISS orbit, and the allowed error is limited the same way and capped at 180°. ISS altitude (≈ 400–420 km; 420 km used), insertion orbit and flight durations are approximate / representative. Companion to Soyuz_Rendezvous_sim.m (AESP 420, 12/1–12/3).</p>
+</div>
+
+<script>
+(()=>{
+const MU=398600, RE=6378, RT=RE+420, D2R=Math.PI/180, XR=10, HMIN=150;   // HMIN: lowest safe drift-orbit perigee, km
+const $=id=>document.getElementById(id);
+const st={N:2,hc:220,ph:0,lock:true,bud:10,ex:true,fast:false,t:0,playing:false};
+function model(){
+  const rc=RE+st.hc, Tt=2*Math.PI*Math.sqrt(RT**3/MU), Tc=2*Math.PI*Math.sqrt(rc**3/MU), nt=2*Math.PI/Tt, nc=2*Math.PI/Tc;
+  const dth=2*Math.PI*(1-Tc/Tt), aH=(RT+rc)/2, TOF=Math.PI*Math.sqrt(aH**3/MU), vc=Math.sqrt(MU/rc), vt=Math.sqrt(MU/RT);
+  const vp=Math.sqrt(MU*(2/rc-1/aH)), va=Math.sqrt(MU*(2/RT-1/aH)), dv1=vp-vc, dv2=vt-va, lead=Math.PI-nt*TOF;
+  const k=st.N-0.5, t1=k*Tc, tdock=t1+TOF, req=lead+k*dth;
+  const nOf=dv=>{const a=1/(2/rc-(vc+dv)**2/MU); return Math.sqrt(MU/a**3);};
+  const tolB=Math.abs(nOf(st.bud/2000)-nc)*t1;                 // what the budget can absorb
+  // feasibility limits of the drift orbit (one apsis stays at the insertion radius rc):
+  const nA=a=>Math.sqrt(MU/a**3);
+  const eLate=(nA((rc+RE+HMIN)/2)-nc)*t1;                       // late: perigee must stay above HMIN (re-entry)
+  const eEarly=(nc-nA((rc+RT)/2))*t1;                           // early: apoapsis must stay below the ISS orbit
+  const tolF=Math.min(tolB,eLate,eEarly), tol=Math.min(tolF,Math.PI);
+  const tolWhy= tol<tolB-1e-12? (tol>=Math.PI-1e-12? 'capped at 180°: any phase error' : (eLate<=eEarly? `limited by the ${HMIN} km re-entry perigee, not the budget` : 'limited by the ISS altitude, not the budget')) : '';
+  return {rc,Tt,Tc,nt,nc,dth,aH,TOF,vc,dv1,dv2,lead,k,t1,tdock,req,tol,tolB,tolWhy,eH:(RT-rc)/(RT+rc)};
+}
+let M=model();
+const wrap=a=>{a=((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI; return a;};
+function errRad(){ return wrap(st.ph*D2R-M.req); }
+function apsTxt(alt,late){ return `drift-orbit ${late?'perigee':'apoapsis'} ${alt.toFixed(0)} km`; }
+function recover(e){ // drift orbit that absorbs phase error e (rad) during t1; one apsis stays at rc
+  if(Math.abs(e)<1e-9) return {dv:0,alt:st.hc,ok:true,why:''};
+  const n2=M.nc+e/M.t1;
+  if(!(n2>0)) return {dv:NaN,alt:Infinity,ok:false,why:'impossible in this model: the drift orbit would have to rise to or above the ISS orbit'};
+  const a2=Math.cbrt(MU/(n2*n2)), rOther=2*a2-M.rc, alt=rOther-RE;
+  if(e>0 && alt<0) return {dv:NaN,alt,ok:false,why:'impossible: the drift orbit would pass below Earth\'s surface'};
+  if(e<0 && rOther>=RT) return {dv:NaN,alt,ok:false,why:`impossible in this model: the drift-orbit apoapsis (${alt.toFixed(0)} km) would rise to or above the ISS orbit (420 km)`};
+  const dv=2000*Math.abs(Math.sqrt(MU*(2/M.rc-1/a2))-M.vc);
+  if(e>0 && alt<HMIN) return {dv,alt,ok:false,why:`re-entry: fix needs ≈ ${dv.toFixed(1)} m/s and a ${alt.toFixed(0)} km drift-orbit perigee (below ${HMIN} km)`};
+  return {dv,alt,ok:true,why:''};
+}
+// chaser state at time t (angle, radius), target angle
+function chaser(t){
+  if(t<=M.t1) return {th:M.nc*t,r:M.rc};
+  if(t<=M.tdock){ const Mm=Math.PI*(t-M.t1)/M.TOF; let E=Mm; for(let i=0;i<25;i++) E-=(E-M.eH*Math.sin(E)-Mm)/(1-M.eH*Math.cos(E));
+    const nu=2*Math.atan2(Math.sqrt(1+M.eH)*Math.sin(E/2),Math.sqrt(1-M.eH)*Math.cos(E/2)); return {th:M.nc*M.t1+(nu<0?nu+2*Math.PI:nu),r:M.aH*(1-M.eH*Math.cos(E))}; }
+  return {th:M.nc*M.t1+Math.PI+M.nt*(t-M.tdock),r:RT};
+}
+const tgt=t=>st.ph*D2R+M.nt*t;
+const tEnd=()=>M.tdock+0.25*M.Tt;
+const f2=x=>x.toFixed(2);
+function update(){
+  M=model();
+  if(st.lock){ st.ph=((M.req/D2R)%360+360)%360; }
+  $('ph').value=st.ph; $('ph-n').value=st.ph.toFixed(2);
+  const e=errRad(), ed=e/D2R, miss=RT*Math.abs(e), rec=recover(e);
+  $('r-dth').textContent=f2(M.dth/D2R)+'°'; $('r-lead').textContent=f2(M.lead/D2R)+'°'; $('r-tof').textContent=f2(M.TOF/60)+' min';
+  const reqd=M.req/D2R; $('r-req').textContent=f2(reqd%360)+'°';
+  $('r-reqn').textContent= reqd>=360? `= ${f2(reqd)}° unwrapped: ${Math.floor(reqd/360)} extra lap${reqd>=720?'s':''}` : `${f2(M.lead/D2R)}° + ${M.k.toFixed(1)} × ${f2(M.dth/D2R)}°`;
+  $('ph-hint').textContent=`Required: ${f2(reqd%360)}°. Launching Δt late adds ${(M.nt/D2R).toFixed(4)}°/s × Δt (the ISS rate).`;
+  $('r-err').textContent=(ed>=0?'+':'−')+Math.abs(ed).toFixed(2)+'°';
+  $('r-errn').textContent= Math.abs(ed)<0.005? 'launch exactly on time' : `≈ ${Math.abs(e/M.nt).toFixed(0)} s ${ed>0?'late':'early'}; fix in ${M.k.toFixed(1)} revs: ${rec.ok? `≈ ${rec.dv.toFixed(1)} m/s, ${apsTxt(rec.alt, ed>0)}` : rec.why}`;
+  const th=M.tdock/3600; $('r-time').textContent= th<10? th.toFixed(3)+' h' : th.toFixed(2)+' h'; $('r-timen').textContent= th>=24? `= ${(M.tdock/86400).toFixed(3)} days` : `${(M.tdock/60).toFixed(1)} min`;
+  $('r-dv1').textContent=(1000*M.dv1).toFixed(1)+' m/s'; $('r-dv2').textContent=(1000*M.dv2).toFixed(1)+' m/s'; $('r-dvt').textContent=(1000*(M.dv1+M.dv2)).toFixed(1)+' m/s';
+  $('r-tol').textContent='±'+f2(M.tol/D2R)+'°'; $('r-toln').textContent=`with ${st.bud} m/s over ${M.k.toFixed(1)} revs`+(M.tolWhy? `; ${M.tolWhy}` : '');
+  const sl=M.tol/M.nt; $('r-slip').textContent= sl<120? '±'+sl.toFixed(1)+' s' : '±'+(sl/60).toFixed(1)+' min';
+  $('r-miss').textContent=Math.round(miss).toLocaleString('en-US')+' km';
+  let pill;
+  if(Math.abs(ed)<0.005) pill=['good','docks on time'];
+  else if(!rec.ok) pill=['bad',`window missed: ${rec.why}`];          // feasibility first, then the budget
+  else if(Math.abs(e)<=M.tol) pill=['good',`correctable: ≈ ${rec.dv.toFixed(1)} m/s ≤ budget`];
+  else pill=['warn',`over budget: fix needs ≈ ${rec.dv.toFixed(1)} m/s`];
+  $('r-out').innerHTML=`<span class="pill ${pill[0]}">${pill[1]}</span>`;
+  $('lock').setAttribute('aria-pressed',st.lock?'true':'false'); $('lock').textContent=st.lock?'Launch on time (φ₀ = required, locked)':'Set φ₀ to the required value';
+  st.t=Math.min(st.t,tEnd()); draw(); plot();
+}
+// ---- inputs
+function bind(id,key,fmt,after){ const r=$(id), n=$(id+'-n');
+  const set=v=>{v=+v; const lo=+n.min, hi=+n.max; if(!isFinite(v)) v=lo; v=Math.min(hi,Math.max(lo,v)); st[key]=v; r.value=v; n.value=fmt(v);};
+  r.addEventListener('input',()=>{set(r.value); after&&after(); update();});
+  n.addEventListener('change',()=>{set(n.value); after&&after(); update();});
+  return set; }
+const clearPreset=()=>document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false'));
+const setN=bind('N','N',v=>v.toFixed(0),()=>{clearPreset(); st.t=0;}), setHc=bind('hc','hc',v=>v.toFixed(0),()=>{clearPreset(); st.t=0;});
+bind('ph','ph',v=>v.toFixed(2),()=>{st.lock=false; clearPreset();});
+$('bud').addEventListener('change',e=>{st.bud=Math.min(200,Math.max(0,+e.target.value||0)); e.target.value=st.bud; update();});
+$('lock').onclick=()=>{st.lock=!st.lock; if(st.lock) clearPreset(); update();};
+$('ex').onclick=()=>{st.ex=!st.ex; $('ex').setAttribute('aria-pressed',st.ex); $('ex').textContent=st.ex?'Radial ×10 (not to scale)':'True scale'; draw();};
+$('spd').onclick=()=>{st.fast=!st.fast; $('spd').setAttribute('aria-pressed',st.fast);};
+const PRE={fast2:{N:2,lock:true},o4:{N:4,lock:true},c34:{N:34,lock:true},miss:{N:2,lock:false,err:10}};
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{ const p=PRE[b.dataset.p];
+  setN(p.N); setHc(220); st.bud=10; $('bud').value=10; st.lock=p.lock; st.t=0; stop();
+  if(!p.lock){ M=model(); st.ph=((M.req/D2R+p.err)%360+360)%360; }
+  document.querySelectorAll('.presets button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); update(); });
+// ---- animation
+let last=0;
+function stop(){st.playing=false; $('play').textContent='Play';}
+$('play').onclick=()=>{ if(st.playing){stop(); return;} if(st.t>=tEnd()-1) st.t=0; st.playing=true; $('play').textContent='Pause'; last=0; requestAnimationFrame(tick); };
+function tick(ts){ if(!st.playing) return; const dt=last?(ts-last)/1000:0; last=ts;
+  const rate=M.Tc/(st.fast?0.8:4); st.t=Math.min(tEnd(),st.t+dt*rate); if(st.t>=tEnd()) stop(); draw(); plot(); if(st.playing) requestAnimationFrame(tick); }
+$('scrub').addEventListener('input',e=>{st.t=tEnd()*e.target.value/1000; draw(); plot();});
+// ---- drawing
+const cv=$('cv'), ctx=cv.getContext('2d'), pl=$('pl'), px=pl.getContext('2d'); let W=0,H=0,PW=0,PH=0,DPR=1;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function resize(){DPR=window.devicePixelRatio||1; let r=cv.getBoundingClientRect(); W=r.width; H=r.height; cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  r=pl.getBoundingClientRect(); PW=r.width; PH=r.height; pl.width=Math.round(PW*DPR); pl.height=Math.round(PH*DPR); draw(); plot();}
+const rho=r=>st.ex? RT+XR*(r-RT) : r;
+function draw(){
+  if(!W) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const S=(Math.min(W,H)/2-22)/RT, cx=W/2, cy=H/2; const P=(th,r)=>[cx+rho(r)*Math.cos(th)*S, cy-rho(r)*Math.sin(th)*S];
+  ctx.fillStyle=css('--planet'); ctx.beginPath(); ctx.arc(cx,cy,Math.max(4,rho(RE)*S),0,7); ctx.fill();
+  ctx.strokeStyle=css('--moon'); ctx.setLineDash([5,5]); ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(cx,cy,RT*S,0,7); ctx.stroke(); ctx.setLineDash([]);
+  // planned chaser path (faint) and flown trail
+  const t=st.t, N=Math.max(60,Math.min(4000,Math.round(M.tdock/60)));
+  ctx.lineWidth=1; ctx.strokeStyle=css('--grid'); ctx.globalAlpha=1;
+  ctx.strokeStyle=css('--earth'); ctx.globalAlpha=0.25; ctx.beginPath(); ctx.arc(cx,cy,rho(M.rc)*S,0,7); ctx.stroke(); ctx.globalAlpha=1;
+  ctx.lineWidth=2.2; ctx.strokeStyle=css('--earth'); ctx.beginPath();
+  const t0=Math.max(0,t-M.Tc*0.999); for(let i=0;i<=200;i++){const tt=t0+(t-t0)*i/200, c=chaser(tt), q=P(c.th,c.r); i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);} ctx.stroke();
+  // transfer ellipse preview
+  ctx.setLineDash([3,4]); ctx.lineWidth=1.3; ctx.strokeStyle=css('--accent'); ctx.beginPath();
+  for(let i=0;i<=120;i++){const tt=M.t1+M.TOF*i/120, c=chaser(tt), q=P(c.th,c.r); i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);} ctx.stroke(); ctx.setLineDash([]);
+  // burn points
+  const b1=P(M.nc*M.t1,M.rc), b2=P(M.nc*M.t1+Math.PI,RT); ctx.fillStyle=css('--accent'); [b1,b2].forEach(q=>{ctx.beginPath(); ctx.arc(q[0],q[1],3.5,0,7); ctx.fill();});
+  // bodies
+  const c=chaser(t), qc=P(c.th,c.r), qt=P(tgt(t),RT);
+  ctx.fillStyle=css('--lp'); ctx.fillRect(qt[0]-6,qt[1]-6,12,12);
+  ctx.fillStyle=css('--panel'); ctx.strokeStyle=css('--earth'); ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(qc[0],qc[1],6,0,7); ctx.fill(); ctx.stroke();
+  ctx.font='12px '+css('--body'); ctx.fillStyle=css('--ink'); ctx.textAlign='left'; ctx.fillText('ISS',qt[0]+9,qt[1]-8); ctx.fillText('Soyuz',qc[0]+9,qc[1]+14);
+  const ph=wrap(tgt(t)-c.th)/D2R;
+  $('tnow').textContent=(t/3600).toFixed(2)+' h'; $('scrub').value=Math.round(1000*t/tEnd());
+  const phase = t<=M.tdock? (t<M.t1?'phasing':'Hohmann transfer') : (Math.abs(errRad())<0.0001?'docked':'arrived at 420 km');
+  $('legend').textContent=`${phase} · ISS ahead ${ph.toFixed(1)}° · ${st.ex?'radial ×10, not to scale':'true scale'}`;
+  cv.setAttribute('aria-label',`Top view at ${(t/3600).toFixed(2)} h: ${phase}, ISS ahead of Soyuz by ${ph.toFixed(1)} degrees. ${st.ex?'Radial separation exaggerated ten times.':'True scale.'}`);
+}
+function plot(){
+  if(!PW) return; px.setTransform(DPR,0,0,DPR,0,0); px.clearRect(0,0,PW,PH);
+  const L=52,Rm=14,Tm=26,Bm=34,w=PW-L-Rm,h=PH-Tm-Bm, n=400, te=tEnd();
+  const xs=[...Array(n+1)].map((_,i)=>te*i/n); const e0=errRad(); const unw=M.req+e0; // unwrapped initial lead
+  const ys=xs.map(t=>{const c=chaser(t); return (unw+M.nt*t-c.th)/D2R;});
+  let ymin=Math.min(0,...ys), ymax=Math.max(...ys); const pad=(ymax-ymin)*0.08||1; ymin-=pad; ymax+=pad;
+  const X=x=>L+x/te*w, Y=y=>Tm+h-(y-ymin)/(ymax-ymin)*h;
+  px.strokeStyle=css('--line'); px.fillStyle=css('--ink2'); px.font='11px '+css('--mono'); px.lineWidth=1;
+  const ns=v=>{const p=Math.pow(10,Math.floor(Math.log10(v))), f=v/p; return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;};
+  const ys5=ns((ymax-ymin)/4); px.textAlign='right';
+  for(let v=Math.ceil(ymin/ys5)*ys5; v<=ymax; v+=ys5){px.beginPath(); px.moveTo(L,Y(v)); px.lineTo(L+w,Y(v)); px.stroke(); px.fillText(String(+v.toFixed(1)),L-5,Y(v)+4);}
+  const hrs=te/3600, xs5=ns(hrs/6); px.textAlign='center'; for(let v=0; v<=hrs+1e-9; v+=xs5) px.fillText(String(+v.toFixed(2)),X(v*3600),Tm+h+14);
+  px.strokeStyle=css('--ink2'); px.beginPath(); px.moveTo(L,Y(0)); px.lineTo(L+w,Y(0)); px.stroke();
+  px.font='12px '+css('--body'); px.fillText('time since insertion (h)',L+w/2,PH-5);
+  px.save(); px.translate(12,Tm+h/2); px.rotate(-Math.PI/2); px.fillText('ISS ahead (deg)',0,0); px.restore();
+  px.strokeStyle=css('--earth'); px.lineWidth=2; px.beginPath(); ys.forEach((y,i)=>i?px.lineTo(X(xs[i]),Y(y)):px.moveTo(X(xs[i]),Y(y))); px.stroke();
+  px.strokeStyle=css('--accent'); px.setLineDash([4,4]); px.beginPath(); px.moveTo(X(M.tdock),Tm); px.lineTo(X(M.tdock),Tm+h); px.stroke(); px.setLineDash([]);
+  px.fillStyle=css('--accent'); px.textAlign='right'; px.fillText('arrival',X(M.tdock)-4,Tm+12);
+  const c=chaser(st.t), yc=(unw+M.nt*st.t-c.th)/D2R; px.fillStyle=css('--ink'); px.beginPath(); px.arc(X(st.t),Y(yc),4.5,0,7); px.fill();
+  px.textAlign='left'; px.fillStyle=css('--ink2'); px.fillText('phase angle, ISS ahead of Soyuz',L+6,16);
+  pl.setAttribute('aria-label',`Phase angle versus time: starts at ${(unw/D2R).toFixed(1)} degrees and is ${((unw+M.nt*M.tdock-chaser(M.tdock).th)/D2R).toFixed(1)} degrees at arrival.`);
+}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{draw();plot();});
+new ResizeObserver(resize).observe(document.body);
+setN(2); setHc(220); $('bud').value=10; update(); requestAnimationFrame(resize);
+window.__soyuz={model,chaser};
+})();
+</script>
+</html>

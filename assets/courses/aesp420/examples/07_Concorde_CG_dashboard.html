@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concorde CG and Fuel Transfer Lab</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E; --onaccent:#FFFFFF;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --onaccent:#0D1219;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --onaccent:#0D1219;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:16/9;max-width:100%;background:var(--space)}
+.canvasbox.chart{aspect-ratio:12/5;border-top:1px solid var(--line)}
+@media (max-width:560px){.canvasbox{aspect-ratio:4/3}.canvasbox.chart{aspect-ratio:3/2}}
+canvas{display:block;width:100%;height:100%}
+.legend{position:absolute;right:10px;top:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px;max-width:calc(100% - 20px)}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);min-width:92px;padding:5px 8px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--onaccent);cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.timebar output{font:12px var(--mono);min-width:64px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.timebar label{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--ink2)}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 12px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.sym{text-transform:none;letter-spacing:0}
+.ro .v.stale{color:var(--ink2);opacity:.55;text-decoration:line-through}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.note li{margin-bottom:4px}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Concorde CG and Fuel Transfer Lab</h1>
+    <p class="sub">A slender delta's neutral point moves aft as it goes supersonic. Pump fuel aft to follow it, or leave the cg alone and pay for it in elevon trim and drag. Then see what happens if the fuel does not come forward again on the way down.</p>
+  </div>
+  <div class="units">c<sub>ref</sub> = 27.0 m · S = 358.25 m²<br>M = 170 t · tank distance d = 24.0 m<br>representative values, not official data</div>
+</header>
+
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Cases</span>
+  <button data-p="sub" aria-pressed="false">Subsonic climb, M 0.95</button>
+  <button data-p="fixed" aria-pressed="false">Mach 2, fixed cg</button>
+  <button data-p="xfer" aria-pressed="true">Mach 2, with transfer</button>
+  <button data-p="fail95" aria-pressed="false">Transfer failed: M 0.95</button>
+  <button data-p="fail03" aria-pressed="false">Transfer failed: M 0.3</button>
+</div>
+
+<div class="main">
+  <section class="stage" aria-label="Planform and neutral-point chart">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Top view of a slender delta aircraft to scale, with the neutral point and the centre of gravity marked on the reference chord, and the fuel trim tanks."></canvas>
+      <div class="legend" id="legend">length and span to scale</div>
+    </div>
+    <div class="timebar">
+      <button id="play" aria-pressed="false">Play flight</button>
+      <label for="mach">Mach</label>
+      <input type="range" id="mach" min="0.3" max="2.0" step="0.01" value="2.0">
+      <output id="machout" for="mach" aria-live="off">M 2.00</output>
+    </div>
+    <div class="canvasbox chart">
+      <canvas id="ch" role="img" aria-label="Chart of neutral point and cg position versus Mach number for the chosen fuel-transfer mode."></canvas>
+    </div>
+    <div class="readouts" aria-live="off">
+      <div class="ro"><div class="k">Neutral point <span class="sym">h<sub>n</sub></span></div><div class="v" id="r-hn">—</div><div class="n" id="r-hnx">&nbsp;</div></div>
+      <div class="ro"><div class="k">cg position <span class="sym">h</span></div><div class="v" id="r-h">—</div><div class="n" id="r-hx">&nbsp;</div></div>
+      <div class="ro"><div class="k">Static margin</div><div class="v" id="r-sm">—</div><div class="n" id="r-pill">&nbsp;</div></div>
+      <div class="ro"><div class="k">Trim elevon <span class="sym">δ</span></div><div class="v" id="r-d">—</div><div class="n" id="r-dn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Trim-drag penalty</div><div class="v" id="r-cd">—</div><div class="n" id="r-cdn">&nbsp;</div></div>
+      <div class="ro"><div class="k">L/D trimmed</div><div class="v" id="r-ld">—</div><div class="n" id="r-ldn">&nbsp;</div></div>
+      <div class="ro"><div class="k" id="r-mfk">Fuel moved aft</div><div class="v" id="r-mf">—</div><div class="n" id="r-mfn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Flight condition</div><div class="v" id="r-cl">—</div><div class="n" id="r-cln">&nbsp;</div></div>
+      <div class="ro"><div class="k">Slope <span class="sym">dc<sub>m</sub>/dc<sub>L</sub></span></div><div class="v" id="r-slope">—</div><div class="n" id="r-slopen">= h − h<sub>n</sub>; stable if negative</div></div>
+      <div class="ro"><div class="k">Fixed-cg <span class="sym">δ</span> (compare)</div><div class="v" id="r-df">—</div><div class="n" id="r-dfn">cg at h = 0.480</div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Fuel transfer</h2>
+      <div class="seg" role="group" aria-label="Fuel transfer mode">
+        <button id="m-off" data-m="off" aria-pressed="false">Off (fixed cg)</button>
+        <button id="m-on" data-m="on" aria-pressed="true">Scheduled</button>
+        <button id="m-fail" data-m="fail" aria-pressed="false">Failed on decel</button>
+      </div>
+      <p class="note" id="modenote">&nbsp;</p>
+      <div class="field" style="margin-top:8px"><label for="h">Fixed cg h (fraction of c<sub>ref</sub>)</label><input type="number" id="h-n" step="0.001" min="0.44" max="0.62" aria-label="Fixed cg value"><input type="range" id="h" min="0.44" max="0.62" step="0.001"><div class="hint">Used when transfer is Off. Moving it switches the mode to Off.</div></div>
+      <div class="field"><label for="sm">Target static margin</label><input type="number" id="sm-n" step="0.005" min="0" max="0.10" aria-label="Target static margin value"><input type="range" id="sm" min="0" max="0.10" step="0.005"><div class="hint">The transfer keeps SM at this value. Default 0.040.</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Aircraft (representative)</h2>
+      <div class="field"><label for="hs">Subsonic h<sub>n</sub></label><input type="number" id="hs-n" step="0.005" min="0.45" max="0.60" aria-label="Subsonic neutral point value"><input type="range" id="hs" min="0.45" max="0.60" step="0.005"></div>
+      <div class="field"><label for="hp">Supersonic h<sub>n</sub></label><input type="number" id="hp-n" step="0.005" min="0.45" max="0.70" aria-label="Supersonic neutral point value"><input type="range" id="hp" min="0.45" max="0.70" step="0.005"><div class="hint">Kept at or aft of the subsonic value. Fit: h<sub>n</sub> = h<sub>sub</sub> + Δ·[T(M) − T(0.3)]/[T(2) − T(0.3)], T = tanh((M − 1.2)/0.2).</div></div>
+      <div class="field"><label for="cmd">Control power c<sub>m,δ</sub> (1/rad)</label><input type="number" id="cmd-n" step="0.005" min="-0.25" max="-0.04" aria-label="Elevon control power value"><input type="range" id="cmd" min="-0.25" max="-0.04" step="0.005"><div class="hint">At constant total lift; the elevon lift acts l<sub>e</sub> aft of the neutral point, so c<sub>m,δ</sub> = −C<sub>L,δ</sub> l<sub>e</sub>. Mach-independent here. It changes δ only: the elevon lift needed, and so the trim drag, depends on l<sub>e</sub>, not on c<sub>m,δ</sub>.</div></div>
+      <div class="field"><label for="dd">Tank distance d (m)</label><input type="number" id="dd-n" step="0.5" min="12" max="32" aria-label="Tank distance value"><input type="range" id="dd" min="12" max="32" step="0.5"></div>
+      <table class="ctable" aria-label="Fixed model constants">
+        <tr><td>c<sub>m,ac</sub></td><td>0 (taken zero)</td></tr>
+        <tr><td>elevon arm l<sub>e</sub></td><td>0.40 c<sub>ref</sub> aft of h<sub>n</sub> (const.)</td></tr>
+        <tr><td>K, C<sub>D0</sub></td><td>0.45, 0.0080</td></tr>
+        <tr><td>profile (M, km)</td><td>0.3/1, 0.95/8, 1.3/10, 2/16</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>What to notice</h2>
+      <ul class="note" style="padding-left:18px;margin:0">
+        <li>With the cg fixed, SM grows from 0.040 to 0.115 by Mach 2, and the elevons must go almost 11° trailing-edge up.</li>
+        <li>Moving about 14 t of fuel 24 m aft shifts the cg about 2 m, keeps SM at 0.040 and cuts the trim drag to about a third.</li>
+        <li>With the cg left aft, SM goes negative below about Mach 1.19 as the neutral point comes forward: the aircraft is statically unstable. The forward transfer on deceleration is not optional.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: c<sub>m,cg</sub> = c<sub>m,ac</sub> + c<sub>L</sub>(h − h<sub>n</sub>), SM = h<sub>n</sub> − h, trim c<sub>m,cg</sub> + c<sub>m,δ</sub>δ = 0. c<sub>m,δ</sub> is the control power at constant total lift: the wing-body lift acts at h<sub>n</sub> and the elevon lift ΔC<sub>L,e</sub> = C<sub>L,δ</sub>δ acts l<sub>e</sub> = 0.40 c<sub>ref</sub> aft of the neutral point, so C<sub>L,δ</sub> = −c<sub>m,δ</sub>/l<sub>e</sub> (l<sub>e</sub> held constant; an elevon fixed on the airframe would give l<sub>e</sub> = 0.325 at Mach 2 and about 25 % more trim drag); the wing carries c<sub>L</sub> − ΔC<sub>L,e</sub>, so ΔC<sub>D,trim</sub> = K[(c<sub>L</sub> − ΔC<sub>L,e</sub>)² − c<sub>L</sub>²]. Fuel transfer Δx<sub>cg</sub> = m<sub>f</sub>d/M. K and c<sub>m,δ</sub> are Mach-independent. With SM &lt; 0 the trim numbers are a static balance only (trim drag and L/D greyed out). ISA atmosphere, g<sub>0</sub> = 9.807 m/s², R = 287.0 J/(kg K), mass held at 170 t along the profile. All aircraft numbers are illustrative values chosen to match the widely quoted "about 2 m" cg shift, not Concorde data. Planform is a simplified ogee delta drawn to scale (length 61.66 m, span 25.6 m); tank, elevon and reference-chord positions are schematic. Companion to the AESP 420 lectures of 10/1 and 10/6.</p>
+</div>
+
+<script>
+(()=>{
+// ---------------- model (same as Concorde_CG_sim.m)
+const g0=9.807, R=287.0, GAM=1.4, S=358.25, CREF=27.0, MAC=170e3, CMAC=0, LE=0.40, K=0.45, CD0=0.0080;
+const MC=1.20, WD=0.20, XLE=25.0; // reference-chord leading edge, m from the nose (drawing only; puts h_n + l_e near the drawn elevons)
+const T11=216.65, P11=101325*Math.pow(T11/288.15, g0/(0.0065*R));
+const pISA=z=> z<=11000 ? 101325*Math.pow((288.15-0.0065*z)/288.15, g0/(0.0065*R)) : P11*Math.exp(-g0*(z-11000)/(R*T11));
+const MP=[0.30,0.95,1.30,2.00], ZP=[1000,8000,10000,16000];
+function alt(M){ for(let i=0;i<MP.length-1;i++){ if(M<=MP[i+1]+1e-12){ const f=(M-MP[i])/(MP[i+1]-MP[i]); return ZP[i]+f*(ZP[i+1]-ZP[i]); } } return ZP[ZP.length-1]; }
+const st={M:2.0, mode:'on', h:0.480, sm:0.040, hs:0.520, hp:0.595, cmd:-0.10, d:24.0};
+const TN=M=>Math.tanh((M-MC)/WD); const hn=M=>st.hs+(st.hp-st.hs)*(TN(M)-TN(0.3))/(TN(2.0)-TN(0.3));
+const cL=M=>MAC*g0/(0.5*GAM*pISA(alt(M))*M*M*S);
+const hFwd=()=>st.hs-st.sm, hAft=()=>hn(2.0)-st.sm;
+function cgOf(M,mode,phase){ // phase: 'acc' or 'dec'
+  if(mode==='off') return st.h;
+  if(mode==='on') return hn(M)-st.sm;
+  return phase==='acc' ? hn(M)-st.sm : hAft(); // failed: stuck aft on the way down
+}
+function trim(h,M){ const c=cL(M), d=-(CMAC+c*(h-hn(M)))/st.cmd, CLd=-st.cmd/LE, dCL=CLd*d, dCD=K*((c-dCL)**2-c*c);
+  return {c, d, dCL, dCD, CDb:CD0+K*c*c}; }
+// ---------------- UI
+const $=id=>document.getElementById(id);
+let phase='dec';  // the static slider: "failed" mode means we are on the way down
+function bind(id,key,fmt){ const r=$(id), n=$(id+'-n');
+  const set=v=>{v=+v; const lo=+r.min, hi=+r.max; if(!isFinite(v)) v=lo; v=Math.min(hi,Math.max(lo,v)); st[key]=v; r.value=v; n.value=fmt(v);};
+  r.addEventListener('input',()=>{set(r.value); onUser(key);}); n.addEventListener('change',()=>{set(n.value); onUser(key);}); return set; }
+const f3=v=>v.toFixed(3), f1=v=>v.toFixed(1);
+const setH=bind('h','h',f3), setSm=bind('sm','sm',f3), setHs=bind('hs','hs',f3), setHp=bind('hp','hp',f3), setCmd=bind('cmd','cmd',f3), setD=bind('dd','d',f1);
+function onUser(key){ clearPreset(); if(key==='h' && st.mode!=='off') setMode('off');
+  if(key==='hs' && st.hp<st.hs) setHp(st.hs); if(key==='hp' && st.hp<st.hs) setHp(st.hs); // supersonic h_n never ahead of subsonic
+  update(); }
+function setMach(v){ st.M=Math.min(2,Math.max(0.3,+v)); $('mach').value=st.M; $('machout').textContent='M '+st.M.toFixed(2); }
+$('mach').addEventListener('input',()=>{ stopPlay(); setMach($('mach').value); phase='dec'; clearPreset(); update(); });
+function setMode(m){ st.mode=m; document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.m===m?'true':'false'));
+  $('modenote').textContent = m==='off' ? 'No transfer: the cg stays where the slider puts it at every Mach number.'
+   : m==='on' ? 'Fuel is pumped aft during the acceleration and forward again during the deceleration, so the cg follows the neutral point.'
+   : 'Fuel went aft on the way up but the forward transfer failed: the cg stays at its Mach 2 position while the aircraft slows down.'; }
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{ setMode(b.dataset.m); clearPreset(); update(); }));
+function clearPreset(){ document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false')); }
+const PRE={ sub:{M:0.95,mode:'on'}, fixed:{M:2.0,mode:'off',h:0.480}, xfer:{M:2.0,mode:'on'}, fail95:{M:0.95,mode:'fail'}, fail03:{M:0.30,mode:'fail'} };
+document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{ stopPlay(); const p=PRE[b.dataset.p];
+  setHs(0.520); setHp(0.595); setCmd(-0.10); setD(24.0); setSm(0.040); setH(p.h!==undefined?p.h:0.480); setMode(p.mode); setMach(p.M); phase='dec';
+  document.querySelectorAll('.presets button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); update(); }));
+// play: accelerate 0.3 -> 2.0, then decelerate back to 0.3
+let play={on:false,s:0,last:0};
+function stopPlay(){ play.on=false; $('play').textContent='Play flight'; $('play').setAttribute('aria-pressed','false'); }
+$('play').addEventListener('click',()=>{ if(play.on){ stopPlay(); return; } clearPreset(); play.on=true; if(play.s>=2||play.M!==st.M) play.s=0; play.last=0; $('play').textContent='Pause'; $('play').setAttribute('aria-pressed','true'); requestAnimationFrame(tick); });
+function tick(ts){ if(!play.on) return; const dt=play.last?(ts-play.last)/1000:0; play.last=ts; play.s=Math.min(2,play.s+dt/5); // 5 s each way
+  phase=play.s<1?'acc':'dec'; const u=play.s<1?play.s:2-play.s; setMach(0.3+1.7*u); play.M=st.M; update();
+  if(play.s>=2){ stopPlay(); return; } requestAnimationFrame(tick); }
+
+// ---------------- readouts
+let cur={};
+function update(){
+  const M=st.M, h=cgOf(M,st.mode,phase), HN=hn(M), SM=HN-h, t=trim(h,M), tf=trim(0.480,M);
+  let mf=(h-hFwd())*CREF*MAC/st.d; if(Math.abs(mf)<1) mf=0;
+  cur={M,h,HN,SM,t,mf};
+  const MINUS='\u2212';
+  const num=(v,d,plus)=>{ let r=Math.abs(v).toFixed(d); const zero=+r===0; return (v<0&&!zero?MINUS:(plus&&!zero?'+':''))+r; };
+  $('r-hn').textContent=num(HN,4); $('r-hnx').textContent=`x = ${num(XLE+HN*CREF,2)} m from nose`;
+  $('r-h').textContent=num(h,4); $('r-hx').textContent=`x = ${num(XLE+h*CREF,2)} m from nose`;
+  $('r-slope').textContent=num(-SM,4,true);
+  $('r-sm').textContent=num(SM,4);
+  const pill = SM<0?['bad','Statically unstable']: SM<0.01?['warn','Nearly neutral']: SM>0.08?['warn','Very stable: heavy trim']:['good','Stable'];
+  $('r-pill').innerHTML=`<span class="pill ${pill[0]}">${pill[1]}</span>`;
+  const dd=t.d*180/Math.PI, big=Math.abs(dd)>25; $('r-d').textContent=num(dd,2,true)+'°';
+  $('r-dn').textContent=(Math.abs(dd)<0.005?'no deflection':dd<0?'trailing edge up (nose-up)':'trailing edge down (nose-down)')+` · ΔC_L,e = ${num(t.dCL,4,true)}`+(SM<0?' · static balance only':'')+(big?' · beyond the elevon travel (about ±20°), cannot be trimmed':'');
+  const unst=SM<0; $('r-d').classList.toggle('stale',big);
+  $('r-cd').textContent=num(t.dCD,5); $('r-ld').textContent=num(t.c/(t.CDb+t.dCD),2);
+  $('r-cd').classList.toggle('stale',unst||big); $('r-ld').classList.toggle('stale',unst||big);
+  $('r-cdn').textContent= unst ? 'SM < 0: static balance only. The drag "benefit" is the relaxed-stability idea and needs active control.'
+                               : `${num(1e4*t.dCD,1)} counts · ${num(100*t.dCD/t.CDb,1)} % of untrimmed C_D`;
+  $('r-ldn').textContent= unst ? `not achievable without active control · untrimmed ${num(t.c/t.CDb,2)}` : `untrimmed ${num(t.c/t.CDb,2)}`;
+  const off=st.mode==='off';
+  $('r-mfk').textContent= off ? 'Equivalent fuel (no transfer)' : 'Fuel moved aft';
+  $('r-mf').textContent=num(mf/1000,2)+' t';
+  $('r-mfn').textContent= off ? (mf===0?'cg at the subsonic target; nothing is pumped':mf>0?`fuel that WOULD shift the cg ${num(mf*st.d/MAC,3)} m aft of h = ${num(hFwd(),3)}; nothing is pumped`:`cg is ${num(-mf*st.d/MAC,3)} m ahead of h = ${num(hFwd(),3)}; nothing is pumped`)
+                              : `Δx_cg = ${num(mf*st.d/MAC,3)} m aft of the subsonic cg`;
+  $('r-cl').textContent='c_L = '+num(t.c,4); $('r-cln').textContent=`${num(alt(M)/1000,1)} km, q = ${num(0.5*GAM*pISA(alt(M))*M*M/1000,2)} kPa, 170 t`;
+  const df=tf.d*180/Math.PI; $('r-df').textContent=num(df,2,true)+'°'; $('r-dfn').textContent=`cg at h = 0.480 · ΔC_D,trim = ${num(tf.dCD,5)}`;
+  $('legend').textContent = play.on&&phase==='acc' ? 'accelerating' : st.mode==='fail' ? 'cg stuck aft · deceleration' : play.on ? 'decelerating' : 'length and span to scale';
+  draw(); drawChart();
+}
+
+// ---------------- drawing helpers
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function setup(c){ const r=c.getBoundingClientRect(), D=window.devicePixelRatio||1; c.width=Math.round(r.width*D); c.height=Math.round(r.height*D); const x=c.getContext('2d'); x.setTransform(D,0,0,D,0,0); return {x,W:r.width,H:r.height}; }
+// simplified ogee delta, to scale (x aft from nose, y to the right), metres
+const LEp=[[14,1.45],[20,2.2],[26,3.4],[32,5.2],[38,7.6],[43,10.0],[47,11.9],[50.2,12.8]];
+const TIP=[[50.2,12.8],[52.6,12.8]], TEp=[[52.6,12.8],[52.0,8.0],[51.6,1.45]];
+function draw(){
+  const {x:ctx,W,H}=setup($('cv')); ctx.clearRect(0,0,W,H);
+  const ink=css('--ink'), ink2=css('--ink2'), line=css('--line'), acc=css('--accent'), blue=css('--earth'), red=css('--lp'), body=css('--body'), mono=css('--mono');
+  const L=61.66, pad=16; const sc=Math.min((W-2*pad)/L, (H*0.60)/25.6); const ox=(W-L*sc)/2, oy=16+12.8*sc+Math.max(0,(H*0.62-25.6*sc)/2);
+  const X=x=>ox+x*sc, Y=y=>oy+y*sc;
+  // wing (both sides)
+  ctx.fillStyle=css('--soft'); ctx.strokeStyle=ink2; ctx.lineWidth=1.2;
+  [1,-1].forEach(s=>{ ctx.beginPath(); ctx.moveTo(X(LEp[0][0]),Y(s*LEp[0][1])); for(const p of LEp) ctx.lineTo(X(p[0]),Y(s*p[1])); for(const p of TIP) ctx.lineTo(X(p[0]),Y(s*p[1])); for(const p of TEp) ctx.lineTo(X(p[0]),Y(s*p[1])); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // elevons (three per side, trailing edge)
+    ctx.fillStyle=color(acc,0.35); ctx.beginPath(); ctx.moveTo(X(52.55),Y(s*12.2)); ctx.lineTo(X(51.6),Y(s*2.2)); ctx.lineTo(X(50.3),Y(s*2.2)); ctx.lineTo(X(51.3),Y(s*12.2)); ctx.closePath(); ctx.fill(); ctx.fillStyle=css('--soft'); });
+  // fuselage
+  ctx.fillStyle=css('--panel'); ctx.beginPath(); ctx.moveTo(X(0),Y(0));
+  ctx.quadraticCurveTo(X(4),Y(-1.45),X(10),Y(-1.45)); ctx.lineTo(X(55),Y(-1.45)); ctx.quadraticCurveTo(X(60),Y(-1.0),X(L),Y(-0.25)); ctx.lineTo(X(L),Y(0.25)); ctx.quadraticCurveTo(X(60),Y(1.0),X(55),Y(1.45)); ctx.lineTo(X(10),Y(1.45)); ctx.quadraticCurveTo(X(4),Y(1.45),X(0),Y(0)); ctx.fill(); ctx.stroke();
+  // nacelles (two pairs)
+  ctx.strokeStyle=color(ink2.startsWith('#')?ink2:'#4A5566',0.6); ctx.lineWidth=1; ctx.setLineDash([3,3]); if(W>=560) [4.3,-4.3].forEach(y=>{ ctx.strokeRect(X(40),Y(y-0.9),11.8*sc,1.8*sc); }); ctx.setLineDash([]);
+  // tanks: front trim tank(s) and tail tank
+  const xTail=Math.min(26.5+st.d,57), xFront=xTail-st.d; const frac=Math.max(0,Math.min(1,cur.mf/Math.max(1,(hAft()-hFwd())*CREF*MAC/st.d)));
+  tank(ctx,X,Y,sc,xFront,1-frac*0.8,'front trim tanks',blue,ink2,body,-1);
+  tank(ctx,X,Y,sc,xTail,0.2+frac*0.8,'tail tank',blue,ink2,body,1);
+  if(cur.mf>50){ ctx.strokeStyle=blue; ctx.lineWidth=1.5; ctx.setLineDash([4,3]); ctx.beginPath(); ctx.moveTo(X(xFront+1.6),Y(0)); ctx.lineTo(X(xTail-1.6),Y(0)); ctx.stroke(); ctx.setLineDash([]);
+    const fw=play.on&&phase==='dec'&&st.mode==='on', xa=fw?X(xFront+1.6):X(xTail-1.6), d7=fw?7:-7; ctx.fillStyle=blue; ctx.beginPath(); ctx.moveTo(xa,Y(0)); ctx.lineTo(xa+d7,Y(0)-4); ctx.lineTo(xa+d7,Y(0)+4); ctx.fill(); }
+  // reference chord ruler (below planform), magnified strip
+  const ry=Y(12.8)+16; ctx.strokeStyle=ink; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(X(XLE),ry); ctx.lineTo(X(XLE+CREF),ry); ctx.stroke();
+  ctx.font='11px '+mono; ctx.fillStyle=ink2; ctx.textAlign='center';
+  for(let f=0;f<=1.0001;f+=0.25){ ctx.beginPath(); ctx.moveTo(X(XLE+f*CREF),ry-4); ctx.lineTo(X(XLE+f*CREF),ry+4); ctx.stroke(); ctx.fillText(f.toFixed(2),X(XLE+f*CREF),ry+16); }
+  ctx.textAlign='right'; ctx.fillText('c_ref = 27.0 m',X(XLE)-8,ry+4);
+  // markers on the planform centreline and on the ruler
+  const xn=XLE+cur.HN*CREF, xg=XLE+cur.h*CREF;
+  marker(ctx,X(xn),Y(0),'np',red); marker(ctx,X(xg),Y(0),'cg',ink);
+  marker(ctx,X(xn),ry,'np',red,true,true); marker(ctx,X(xg),ry,'cg',ink,true,true);
+  // magnified detail box: 0.40..0.70 of the chord
+  const bx0=pad+8, bw=W-2*pad-16, by=H-30, lo=0.42, hi=0.72; const BX=f=>bx0+(f-lo)/(hi-lo)*bw;
+  ctx.strokeStyle=line; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(BX(lo),by); ctx.lineTo(BX(hi),by); ctx.stroke();
+  ctx.fillStyle=ink2; ctx.textAlign='center'; ctx.font='11px '+mono;
+  for(let f=0.45; f<=0.701; f+=0.05){ ctx.beginPath(); ctx.moveTo(BX(f),by-3); ctx.lineTo(BX(f),by+3); ctx.stroke(); ctx.fillText(f.toFixed(2),BX(f),by+15); }
+  // SM bar
+  ctx.fillStyle=color(cur.SM>=0?css('--good'):css('--bad'),0.25); const bxn=BX(Math.max(lo,Math.min(hi,cur.HN))), bxg=BX(Math.max(lo,Math.min(hi,cur.h)));
+  ctx.fillRect(Math.min(bxg,bxn),by-9,Math.abs(bxn-bxg),18);
+  marker(ctx,bxn,by,'h_n',red,true,true); marker(ctx,bxg,by,'h',ink,true,true);
+  ctx.font='600 11px '+body; ctx.textAlign='center'; const close=Math.abs(bxn-bxg)<26;
+  ctx.fillStyle=ink; ctx.fillText('h',bxg,by-12); ctx.fillStyle=red; ctx.fillText('h_n',bxn,by-(close?24:12));
+  ctx.textAlign='left'; ctx.fillStyle=ink2; ctx.font='11px '+body; const mag=(bw/((hi-lo)*CREF*sc)).toFixed(0); ctx.fillText(W<560?('detail ×'+mag+': SM = gap'):('detail (×'+mag+'): static margin = gap between h and h_n'),bx0,by-30);
+  // scale bar
+  ctx.strokeStyle=ink2; ctx.lineWidth=1.5; const sy=Y(-12.8)-8; ctx.beginPath(); ctx.moveTo(X(0),sy); ctx.lineTo(X(10),sy); ctx.stroke(); ctx.fillStyle=ink2; ctx.font='11px '+mono; ctx.textAlign='left'; ctx.fillText('10 m',X(10)+4,sy+4);
+}
+function tank(ctx,X,Y,sc,x,fill,label,col,ink2,body,side){ const w=3.2*sc,h=2.2*sc, x0=X(x)-w/2, y0=Y(0)-h/2;
+  ctx.fillStyle=color(col,0.12); ctx.fillRect(x0,y0,w,h); ctx.fillStyle=color(col,0.55); ctx.fillRect(x0,y0+h*(1-fill),w,h*fill);
+  ctx.strokeStyle=col; ctx.lineWidth=1.2; ctx.strokeRect(x0,y0,w,h);
+  ctx.font=(sc<8?'10px ':'11px ')+body; ctx.textAlign='right'; const tw=ctx.measureText(label).width, ty=Y(-1.45)-4;
+  ctx.fillStyle=css('--panel'); ctx.fillRect(x0-5-tw,ty-10,tw+4,13); ctx.fillStyle=ink2; ctx.fillText(label,x0-3,ty); }
+function marker(ctx,x,y,lab,col,small,nolab){ ctx.fillStyle=col; ctx.strokeStyle=col; ctx.lineWidth=2;
+  if(lab==='cg'||lab==='h'){ const r=small?5:6; ctx.fillStyle=css('--panel'); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(x,y); ctx.arc(x,y,r,-Math.PI/2,0); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(x,y); ctx.arc(x,y,r,Math.PI/2,Math.PI); ctx.closePath(); ctx.fill(); }
+  else { const s=small?6:7; ctx.beginPath(); ctx.moveTo(x,y-s); ctx.lineTo(x+s,y+s*0.8); ctx.lineTo(x-s,y+s*0.8); ctx.closePath(); ctx.fill(); }
+  if(nolab) return; ctx.font='600 11px '+css('--body'); ctx.textAlign='center'; ctx.fillStyle=col; ctx.fillText(lab, x, y+(lab==='cg'||lab==='h'? -10 : 20)); }
+function color(c,a){ // hex or rgb -> rgba with alpha
+  if(c.startsWith('#')){ const n=parseInt(c.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; } return c; }
+function drawChart(){
+  const {x:ctx,W,H}=setup($('ch')); ctx.clearRect(0,0,W,H);
+  const ink=css('--ink'), ink2=css('--ink2'), grid=css('--grid'), red=css('--lp'), acc=css('--accent'), mono=css('--mono'), body=css('--body');
+  const l=52,r=14,t=16,b=30;
+  let lo=Infinity, hi=-Infinity; for(let i=0;i<=170;i++){ const M=0.3+i*0.01; for(const v of [hn(M), cgOf(M,st.mode,'dec'), cgOf(M,st.mode,'acc')]){ lo=Math.min(lo,v); hi=Math.max(hi,v); } }
+  const ymin=Math.floor((lo-0.005)/0.05)*0.05-0.01, ymax=Math.max(ymin+0.12, Math.ceil((hi+0.03)/0.05)*0.05); // margin below, room for the labels at the top
+  const PX=M=>l+(M-0.3)/1.7*(W-l-r), PY=v=>t+(ymax-v)/(ymax-ymin)*(H-t-b);
+  ctx.strokeStyle=grid; ctx.lineWidth=1; ctx.font='11px '+mono; ctx.fillStyle=ink2;
+  for(let v=Math.ceil((ymin-1e-9)/0.05)*0.05; v<=ymax+1e-9; v+=0.05){ ctx.beginPath(); ctx.moveTo(l,PY(v)); ctx.lineTo(W-r,PY(v)); ctx.stroke(); ctx.textAlign='right'; ctx.fillText(v.toFixed(2),l-6,PY(v)+4); }
+  for(let M=0.4; M<=2.001; M+=0.2){ ctx.beginPath(); ctx.moveTo(PX(M),t); ctx.lineTo(PX(M),H-b); ctx.stroke(); ctx.textAlign='center'; ctx.fillText(M.toFixed(1),PX(M),H-b+14); }
+  ctx.textAlign='left'; ctx.font='11px '+body; ctx.fillText('Mach',W-r-30,H-4); ctx.save(); ctx.translate(12,t+(H-t-b)/2); ctx.rotate(-Math.PI/2); ctx.textAlign='center'; ctx.fillText('h / c_ref',0,0); ctx.restore();
+  const curve=(f,col,w,dash)=>{ ctx.strokeStyle=col; ctx.lineWidth=w; ctx.setLineDash(dash||[]); ctx.beginPath(); for(let i=0;i<=170;i++){const M=0.3+i*0.01; const v=f(M); i?ctx.lineTo(PX(M),PY(v)):ctx.moveTo(PX(M),PY(v));} ctx.stroke(); ctx.setLineDash([]); };
+  // unstable region: cg aft of h_n (shade between curves where h > h_n)
+  curve(hn,red,2.2);
+  const dec=st.mode==='fail'?(M=>hAft()):(M=>cgOf(M,st.mode,'dec'));
+  if(st.mode==='fail'){ curve(M=>cgOf(M,'fail','acc'),acc,1.6,[5,4]); curve(dec,acc,2); }
+  else curve(dec,acc,2);
+  // point
+  ctx.fillStyle=red; ctx.beginPath(); ctx.arc(PX(cur.M),PY(cur.HN),4,0,7); ctx.fill();
+  ctx.fillStyle=acc; ctx.beginPath(); ctx.arc(PX(cur.M),PY(cur.h),5,0,7); ctx.fill();
+  ctx.strokeStyle=ink2; ctx.setLineDash([2,3]); ctx.beginPath(); ctx.moveTo(PX(cur.M),t); ctx.lineTo(PX(cur.M),H-b); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font='600 11px '+body; ctx.textAlign='left'; ctx.fillStyle=red; ctx.fillText('neutral point h_n',l+6,t+12); ctx.fillStyle=acc;
+  ctx.fillText(st.mode==='off'?'cg (fixed)':st.mode==='on'?'cg (scheduled transfer)':'cg: dashed = up, solid = stuck aft on the way down',l+6,t+26);
+}
+new ResizeObserver(()=>update()).observe($('cv'));
+if(window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>update());
+// init = "Mach 2, with transfer"
+setH(0.480); setSm(0.040); setHs(0.520); setHp(0.595); setCmd(-0.10); setD(24.0); setMode('on'); setMach(2.0);
+update();
+window.__cg={hn,cL,trim,alt,pISA,st};
+})();
+</script>
+</html>

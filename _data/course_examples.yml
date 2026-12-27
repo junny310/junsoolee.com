@@ -1,0 +1,162 @@
+# Example dashboards on the course pages, in lecture order. Files are in
+# assets/courses/<course>/examples/. Shown by _includes/course_examples.liquid.
+aesp420:
+  - heading: "Chapter 12, Range and Endurance"
+    items:
+      - title: "Propeller Range Lab: Doolittle Raid B-25B"
+        file: 02_Doolittle_Raid_Range_dashboard.html
+      - title: "Jet Range Lab: Newark to Singapore, A350-900ULR"
+        file: 03_Newark_Singapore_Range_dashboard.html
+  - heading: "Chapter 13, Take-off and Landing"
+    items:
+      - title: "La Paz Take-off Lab"
+        file: 04_Takeoff_LaPaz_dashboard.html
+  - heading: "Chapter 14, Turning Flight and the V-n Diagram"
+    items:
+      - title: "Pull-up g Lab: clearing the ridge"
+        file: 05_TopGun_PullUp_dashboard.html
+  - heading: "Chapter 15, Static Stability and the Wing-Body"
+    items:
+      - title: "Wing-body Stability Lab: 737-800, F-22, Su-47"
+        file: 06_WingBody_737_F22_Su47_dashboard.html
+  - heading: "Chapter 16, Tail Contribution: Neutral Point and Control"
+    items:
+      - title: "Concorde CG and Fuel Transfer Lab"
+        file: 07_Concorde_CG_dashboard.html
+  - heading: "Chapter 17, The Two-Body Problem"
+    items:
+      - title: "Star Wobble Lab: the Sun and Jupiter"
+        file: 08_Sun_Jupiter_Wobble_dashboard.html
+  - heading: "Chapter 19, Conic Orbits"
+    items:
+      - title: "Orbit Altitude Lab: ISS, GPS and GEO"
+        file: 09_ISS_GPS_GEO_dashboard.html
+      - title: "Elliptical Orbit Lab: GTO, ISS, GPS and GEO"
+        file: 10_GTO_Ellipse_dashboard.html
+      - title: "Hyperbolic Departure Lab: Earth to Mars"
+        file: 11_Mars_Departure_dashboard.html
+      - title: "Voyager 1 Departure Lab"
+        file: 12_Voyager1_Departure_dashboard.html
+      - title: "Juno Gravity Assist Lab"
+        file: 13_Juno_Flyby_dashboard.html
+  - heading: "Chapter 20, Orbital Position as a Function of Time"
+    items:
+      - title: "Halley's Comet Timeline"
+        file: 14_Halley_Comet_dashboard.html
+  - heading: "Chapter 22, The Circular Restricted Three-Body Problem"
+    items:
+      - title: "Earth-Moon CRTBP Lab"
+        file: 15_crtbp_lab.html
+      - title: "JWST Halo Orbit Lab: Sun-Earth L2"
+        file: 16_JWST_Halo_L2_dashboard.html
+      - title: "Earth-Mars CRTBP Lab"
+        file: 17_crtbp_mars_lab.html
+  - heading: "Chapter 23, Orbital Elements and Orbit Determination"
+    items:
+      - title: "Reading a Two-Line Element Set"
+        file: 18_TLE_CelesTrak_dashboard.html
+      - title: "Gauss and Ceres: Gibbs on a Short Arc"
+        file: 19_Ceres_Gauss_dashboard.html
+  - heading: "Chapter 24, Orbital Maneuvers"
+    items:
+      - title: "GTO to GEO: why launch latitude matters"
+        file: 20_GTO_to_GEO_dashboard.html
+      - title: "Soyuz fast rendezvous: phasing"
+        file: 21_Soyuz_Rendezvous_dashboard.html
+aesp466:
+  - items:
+      - title: "Apollo 11 gimbal lock"
+        file: 01_Apollo11_GimbalLock.html
+        note: "The three gimbal rings turn with the spacecraft until two axes line up."
+        where: "Chapters 2 and 3"
+      - title: "Zero-G parabolic flight"
+        file: 02_ZeroG_Parabola.html
+        note: "Fly the parabola from outside, or ride in the cabin with a floating ball."
+        where: "Chapters 4 and 5"
+      - title: "Inertia roll coupling"
+        file: 03_InertiaRollCoupling.html
+        note: "A slender jet rolls about its flight path and swings out of control."
+        where: "Chapters 6 and 7"
+      - title: "Cessna 172 flap settings"
+        file: 04_Cessna172Flaps.html
+        note: "Compare the glide paths and the take-off over a 50 ft obstacle for five flap settings."
+        where: "Chapters 8, 13, and 14"
+      - title: "787 and Concorde lift slopes"
+        file: 05_Wing_787_Concorde.html
+        note: "Each wing raises its angle of attack until the lift carries the weight."
+        where: "Chapters 9 and 10"
+      - title: "High wing and low wing dihedral"
+        file: 06_Dihedral_HighLow.html
+        note: "A side wind rolls the airplane away, or into the wind when the dihedral is wrong."
+        where: "Chapters 11 and 12"
+      - title: "Glider adverse yaw"
+        file: 07_Ailerons_glider_adverse_yaw.html
+        note: "The airplane rolls right and the nose swings left, until the rudder corrects it."
+        where: "Chapters 15, 18, and 20"
+      - title: "T-tail deep stall"
+        file: 08_TailDownwash_DeepStall.html
+        note: "The wake of the stalled wing covers the tail and the elevator stops working."
+        where: "Chapters 16, 17, and 19"
+      - title: "Cessna 172 CG envelope"
+        file: 09_Neutral_point_C172.html
+        note: "Load the cabin, move the cg and watch the response to a gust."
+        where: "Chapters 16, 17, 18, and 19"
+      - title: "Engine out on a twin"
+        file: 10_VerticalTail_EngineOut.html
+        note: "One engine fails and the rudder has to hold the heading."
+        where: "Chapters 18 and 20"
+      - title: "Crosswind landing"
+        file: 11_SideslipDerivs_Crosswind.html
+        note: "Crab, de-crab and touchdown of an airliner in a 38 kt crosswind."
+        where: "Chapters 20 and 24"
+      - title: "737 MAX engine placement"
+        file: 12_EnginePlacement_737MAX.html
+        note: "Two airplanes get the same pull, and one pitches farther."
+        where: "Chapters 20, 21, 23, 24, and 25"
+      - title: "Mach tuck and speed stability"
+        file: 13_MachTuck_SpeedStability.html
+        note: "A small speed increase moves the lift aft and the nose drops."
+        where: "Chapters 22, 23, 24, and 25"
+      - title: "Steep turn and loop"
+        file: 14_RefConditions_SteepTurn.html
+        note: "Lift, weight and turning force in a steady turn, and a simulated loop."
+        where: "Chapter 25"
+emch367:
+  - heading: "PID control (Chapter 10)"
+    items:
+      - title: "Cruise control on a hill"
+        file: 01_CruiseHill_PI_dashboard.html
+        note: "The integral holds the car at the set speed on the hill. The engine limit causes windup."
+        where: "Section 10.3.4"
+      - title: "Milk pasteurizer"
+        file: 02_MilkPasteurizer_PI_dashboard.html
+        note: "The gains come from a step test. The delay of the pipe limits the gain."
+        where: "Section 10.3.4"
+      - title: "Delivery drone with a package"
+        file: 03_DronePackage_PID_dashboard.html
+        note: "P acts as a spring, D as a damper, and I carries the weight of the package."
+        where: "Section 10.3.6"
+      - title: "Lane keeping"
+        file: 04_LaneKeeping_PID_dashboard.html
+        note: "A PID controller steers the car. The right gains depend on the speed."
+        where: "Section 10.3.6"
+  - heading: "Frequency response and Bode diagrams (Chapters 12 and 13)"
+    items:
+      - title: "Car suspension on a rough road"
+        file: 05_CarSuspension_Bode_dashboard.html
+        note: "A suspension is a filter. The speed of the car selects the frequency."
+        where: "Section 12.2.2"
+      - title: "Taipei 101 tuned mass damper"
+        file: 06_Taipei101_Bode_dashboard.html
+        note: "The resonant peak depends on the damping ratio. A second mass removes the peak."
+        where: "Section 13.2"
+  - heading: "Gain and phase margins (Chapter 14)"
+    items:
+      - title: "Noise-cancelling headphones"
+        file: 07_Headphones_Bode_dashboard.html
+        note: "More gain cancels more noise. The delay of the electronics limits the gain."
+        where: "Section 14.1"
+      - title: "Robot joint and notch filter"
+        file: 08_RobotJoint_Bode_dashboard.html
+        note: "The model comes from a measured Bode plot. A notch filter allows a faster arm."
+        where: "Section 14.1"

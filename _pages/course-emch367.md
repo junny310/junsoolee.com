@@ -12,7 +12,17 @@ file_titles:
   EMCH367_Grade_Calculator: Grade Calculator
 ---
 
-Interactive dashboards, examples, and other materials for **EMCH 367 — Controls**. HTML items open as interactive pages in the browser.
+Course materials for **EMCH 367 — Controls**. Each item opens as an interactive page in the browser.
+
+## Example dashboards
+
+Real-world examples in the order of the lecture notes.
+
+[See all eight on one page]({{ '/assets/courses/emch367/examples/index.html' | relative_url }}).
+
+{% include course_examples.liquid course="emch367" %}
+
+## Other materials
 
 {% include course_files.liquid titles=page.file_titles dir="/assets/courses/emch367/" %}
 

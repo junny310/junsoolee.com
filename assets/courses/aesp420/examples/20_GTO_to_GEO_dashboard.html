@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTO to GEO: launch latitude</title>
+<style>
+:root{
+  --on-accent:#FFFFFF; --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --geo:#3F4856; --planet:#9CB9D9;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --on-accent:#141B24; --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --geo:#B8C2CF; --planet:#2F4F74;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --on-accent:#141B24; --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --geo:#B8C2CF; --planet:#2F4F74;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:16/9;max-width:100%;background:var(--space)}
+.plotbox{position:relative;aspect-ratio:16/6;min-height:250px;max-width:100%;background:var(--panel);border-top:1px solid var(--line)}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+#cv{cursor:grab} #cv:active{cursor:grabbing}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 12px var(--body);background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 11px var(--display);letter-spacing:.1em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:10px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .field{grid-template-columns:1fr;margin:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.run{width:100%;font:600 14px var(--body);padding:9px;border-radius:8px;border:0;background:var(--ink);color:var(--panel);cursor:pointer;margin-top:4px}
+.run[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable th{font:600 11px var(--display);letter-spacing:.06em;color:var(--ink2);text-align:right;padding:2px 0}
+.ctable th:first-child{text-align:left}
+.ctable td{padding:3px 0;border-bottom:1px solid var(--soft);text-align:right} .ctable td:first-child{text-align:left;font-family:var(--body)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>GTO to GEO: why launch latitude matters</h1>
+    <p class="sub">A due-east launch leaves the satellite in an orbit inclined by the site latitude. Compare four ways (two separate orders, combined, split) to remove that inclination on the way to GEO, and see how much satellite mass each launch site delivers.</p>
+  </div>
+  <div class="units">μ = 398,600 km³/s² · R⊕ = 6,378 km<br>r_GEO = 42,164 km · g₀ = 9.807 m/s²</div>
+</header>
+
+<div class="presets" role="group" aria-label="Launch-site presets">
+  <span class="lab">Launch site</span>
+  <button data-p="cape" aria-pressed="true">Cape Canaveral 28.5°</button>
+  <button data-p="kourou" aria-pressed="false">Kourou 5.2°</button>
+  <button data-p="baik" aria-pressed="false">Baikonur 45.9° *</button>
+  <button data-p="eq" aria-pressed="false">Equator (Sea Launch) 0°</button>
+</div>
+
+<div class="main">
+  <section class="stage" aria-label="Orbit sketch and plots">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Oblique 3-D sketch of the parking orbit, the transfer orbit and the GEO ring. Drag to rotate."></canvas>
+      <div class="overlay">
+        <button class="chip" id="v-obl" aria-pressed="true">Oblique</button>
+        <button class="chip" id="v-edge" aria-pressed="false">Edge-on (along nodes)</button>
+        <button class="chip" id="v-top" aria-pressed="false">Top</button>
+      </div>
+      <div class="legend" id="legend">to scale · drag to rotate</div>
+    </div>
+    <div class="plotbox">
+      <canvas id="pl" role="img" aria-label="Plot"></canvas>
+      <div class="overlay">
+        <button class="chip" id="m-split" aria-pressed="true">Δv vs split α</button>
+        <button class="chip" id="m-lat" aria-pressed="false">Satellite Δv vs latitude</button>
+      </div>
+    </div>
+    <div class="readouts" aria-live="polite">
+      <div class="ro"><div class="k">Rotation bonus</div><div class="v" id="r-vrot">—</div><div class="n">465.1 cos φ, helps the launcher</div></div>
+      <div class="ro"><div class="k">Perigee Δv (launcher)</div><div class="v" id="r-dv1">—</div><div class="n" id="r-dv1n">&nbsp;</div></div>
+      <div class="ro"><div class="k">Apogee Δv (satellite)</div><div class="v" id="r-dv2">—</div><div class="n" id="r-dv2n">&nbsp;</div></div>
+      <div class="ro"><div class="k">Total Δv</div><div class="v" id="r-tot">—</div><div class="n" id="r-totn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Optimal α</div><div class="v" id="r-aopt">—</div><div class="n" id="r-aoptn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Propellant used</div><div class="v" id="r-prop">—</div><div class="n" id="r-propn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Mass in GEO</div><div class="v" id="r-mgeo">—</div><div class="n" id="r-mgeon">&nbsp;</div></div>
+      <div class="ro"><div class="k">GTO inclination</div><div class="v" id="r-inc">—</div><div class="n">after the perigee burn</div></div>
+      <div class="ro"><div class="k">GTO time of flight</div><div class="v" id="r-tof">—</div><div class="n">perigee to apogee</div></div>
+      <div class="ro"><div class="k">Δv vs (a′)</div><div class="v" id="r-sva">—</div><div class="n" id="r-svan">total Δv minus (a′), two separate apogee burns</div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Launch</h2>
+      <div class="field"><label for="lat">Latitude φ = inclination (deg)</label><input type="number" id="lat-n" step="0.1" min="0" max="60" aria-label="Latitude value in degrees"><input type="range" id="lat" min="0" max="60" step="0.1"><div class="hint">Due-east launch: the parking orbit's inclination equals the latitude (the lowest reachable directly).</div></div>
+      <div class="field"><label for="hp">Parking altitude (km)</label><input type="number" id="hp-n" step="5" min="150" max="2000" aria-label="Parking altitude value in km"><input type="range" id="hp" min="150" max="2000" step="5"></div>
+    </div>
+    <div class="card">
+      <h2>Plane-change split</h2>
+      <div class="field"><label for="al">α turned at perigee (deg)</label><input type="number" id="al-n" step="0.01" min="0" max="60" aria-label="Perigee plane-change angle value in degrees"><input type="range" id="al" min="0" max="28.5" step="0.01"><div class="hint" id="al-hint">The apogee burn turns the remaining Δi − α.</div></div>
+      <button class="run" id="opt" aria-pressed="true">Optimal α (locked)</button>
+      <p class="note">α = 0 is strategy (b), everything combined at apogee.</p>
+    </div>
+    <div class="card">
+      <h2>Satellite</h2>
+      <div class="row2">
+        <div class="field"><label for="isp">Apogee engine I<sub>sp</sub> (s)</label><input type="number" id="isp" step="1" min="150" max="480"></div>
+        <div class="field"><label for="m0">Mass in GTO (kg)</label><input type="number" id="m0" step="10" min="100" max="20000"></div>
+      </div>
+      <table class="ctable" aria-label="Comparison of the four strategies" style="margin-top:10px">
+        <tr><th scope="col">Strategy</th><th scope="col">Sat. Δv</th><th scope="col">Total</th><th scope="col">GEO mass</th></tr>
+        <tr><td>(a) separate, worst order</td><td id="t-a-sat">—</td><td id="t-a-tot">—</td><td id="t-a-m">—</td></tr>
+        <tr><td>(a′) turn at v<sub>a</sub>, then circ.</td><td id="t-s-sat">—</td><td id="t-s-tot">—</td><td id="t-s-m">—</td></tr>
+        <tr><td>(b) combined</td><td id="t-b-sat">—</td><td id="t-b-tot">—</td><td id="t-b-m">—</td></tr>
+        <tr><td>(c) optimal split</td><td id="t-c-sat">—</td><td id="t-c-tot">—</td><td id="t-c-m">—</td></tr>
+      </table>
+      <p class="note">(a) worst order: circularize at apogee, then turn the circular orbit, 2 v<sub>GEO</sub> sin(Δi/2). (a′) sensible separate order: turn first at v<sub>a</sub>, 2 v<sub>a</sub> sin(Δi/2), then circularize. (b) one apogee burn by the law of cosines. (c) small angle α at perigee, the rest at apogee.</p>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <p class="note" style="margin-top:0">With the default values (185 km parking orbit, I<sub>sp</sub> = 320 s, 5,000 kg), at the Cape combining the apogee burns saves 427 m/s over two separate apogee burns (turn first at v<sub>a</sub>) and 1155 m/s over the worst order. Moving the slider off the optimum raises the total slowly near α ≈ 2°, then quickly: turning the plane at 10 km/s is expensive. Kourou's 5° costs almost nothing compared with the equator, while the Cape's 28.5° costs about 284 kg of a 5-tonne satellite compared with Kourou (295 kg compared with the equator). The Earth-rotation bonus differs by only tens of m/s. * Baikonur: a due-east launch is not permitted in practice; shown for the trend. The GTO mass is held fixed, so when α is large the mass readout is greyed out: the launcher would pay the extra perigee Δv.</p>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: two-body, impulsive burns at the nodes, circular parking orbit, Hohmann transfer to r_GEO; strategy (c) minimizes perigee + apogee Δv by golden-section search. The satellite's mass in GTO is held fixed for every strategy (the launcher pays the perigee burn). Isp 320 s and 5,000 kg are representative values. Companion to the AESP 420 orbital-maneuver lectures (11/17, 12/1–12/3) and GTO_to_GEO_sim.m.</p>
+</div>
+
+<script>
+(()=>{
+const MU=398600, RE=6378, RGEO=42164, G0=9.807, VEQ=465.1, D2R=Math.PI/180;
+const $=id=>document.getElementById(id);
+const st={lat:28.5,hp:185,al:0,lock:true,isp:320,m0:5000,view:'obl',az:-20,el:-26,mode:'split'};
+const lawcos=(u,w,d)=>Math.sqrt(u*u+w*w-2*u*w*Math.cos(d));
+function orbits(hp){const r1=RE+hp, at=(r1+RGEO)/2;
+  return {r1,at,vc1:Math.sqrt(MU/r1),vp:Math.sqrt(MU*(2/r1-1/at)),va:Math.sqrt(MU*(2/RGEO-1/at)),vG:Math.sqrt(MU/RGEO)};}
+function optAlpha(o,di){ if(di<=0) return 0; let a=0,b=di; const g=(Math.sqrt(5)-1)/2, f=x=>lawcos(o.vc1,o.vp,x)+lawcos(o.va,o.vG,di-x);
+  let c=b-g*(b-a), d=a+g*(b-a), fc=f(c), fd=f(d);
+  for(let i=0;i<200 && b-a>1e-13;i++){ if(fc<fd){b=d; d=c; fd=fc; c=b-g*(b-a); fc=f(c);} else {a=c; c=d; fc=fd; d=a+g*(b-a); fd=f(d);} }
+  return (a+b)/2; }
+function solve(lat,hp,alDeg,lock,isp,m0){
+  const o=orbits(hp), di=lat*D2R; const aopt=optAlpha(o,di); const al=lock?aopt:Math.min(alDeg*D2R,di);
+  const mA=dv=>m0*Math.exp(-dv*1000/(isp*G0));
+  const A={sat:(o.vG-o.va)+2*o.vG*Math.sin(di/2)}; A.tot=o.vp-o.vc1+A.sat;
+  const Sx={sat:(o.vG-o.va)+2*o.va*Math.sin(di/2)}; Sx.tot=o.vp-o.vc1+Sx.sat;
+  const B={sat:lawcos(o.va,o.vG,di)}; B.tot=o.vp-o.vc1+B.sat;
+  const Copt={per:lawcos(o.vc1,o.vp,aopt),sat:lawcos(o.va,o.vG,di-aopt)}; Copt.tot=Copt.per+Copt.sat;
+  const Cur={per:lawcos(o.vc1,o.vp,al),sat:lawcos(o.va,o.vG,di-al)}; Cur.tot=Cur.per+Cur.sat;
+  [A,Sx,B,Copt,Cur].forEach(s=>{s.m=mA(s.sat);});
+  return {o,di,al,aopt,A,S:Sx,B,Copt,Cur,vrot:VEQ*Math.cos(di),mA};
+}
+let R=null;
+const ms=v=>Math.round(1000*v)+' m/s';
+const msn=v=>String(Math.round(1000*v));
+const kg=v=>Math.round(v).toLocaleString('en-US')+' kg';
+function update(){
+  R=solve(st.lat,st.hp,st.al,st.lock,st.isp,st.m0);
+  if(st.lock){ st.al=R.aopt/D2R; }
+  const alR=$('al'); alR.max=Math.max(0.01,st.lat).toFixed(2); $('al-n').max=st.lat; alR.value=st.al; $('al-n').value=(R.al/D2R).toFixed(2);
+  $('al-hint').textContent=`The apogee burn turns the remaining Δi − α = ${(st.lat-R.al/D2R).toFixed(2)}° (GTO inclination).`;
+  $('r-inc').textContent=(st.lat-R.al/D2R).toFixed(2)+'°'; $('r-tof').textContent=(Math.PI*Math.sqrt(R.o.at**3/MU)/3600).toFixed(3)+' h';
+  const dS=Math.round(1000*(R.Cur.tot-R.S.tot));
+  $('r-sva').textContent=(dS>0?'+':dS<0?'−':'')+Math.abs(dS)+' m/s';
+  $('r-svan').textContent= dS<0? `total Δv minus (a′): ${Math.abs(dS)} m/s cheaper than two separate apogee burns` : dS>0? `total Δv minus (a′): ${dS} m/s more than two separate apogee burns` : 'same total Δv as (a′), two separate apogee burns';
+  $('t-s-sat').textContent=msn(R.S.sat); $('t-s-tot').textContent=msn(R.S.tot); $('t-s-m').textContent=kg(R.S.m);
+  $('r-vrot').textContent=(R.vrot).toFixed(1)+' m/s';
+  $('r-dv1').textContent=ms(R.Cur.per); $('r-dv1n').textContent=`coplanar would be ${msn(R.o.vp-R.o.vc1)} m/s`;
+  $('r-dv2').textContent=ms(R.Cur.sat); $('r-dv2n').textContent=`turns ${(st.lat-R.al/D2R).toFixed(2)}° and circularizes`;
+  $('r-tot').textContent=ms(R.Cur.tot);
+  const extra=1000*(R.Cur.tot-R.Copt.tot);
+  $('r-totn').innerHTML= extra<0.05? '<span class="pill good">at the optimum</span>' : `<span class="pill ${extra<20?'warn':'bad'}">+${extra.toFixed(1)} m/s over optimum</span>`;
+  $('r-aopt').textContent=(R.aopt/D2R).toFixed(2)+'°'; $('r-aoptn').textContent=`saves ${Math.max(0,1000*(R.B.tot-R.Copt.tot)).toFixed(1)} m/s vs α = 0`;
+  $('r-prop').textContent=kg(st.m0-R.Cur.m); $('r-propn').textContent=`of ${kg(st.m0)} in GTO, Isp ${st.isp} s`;
+  $('r-mgeo').textContent=kg(R.Cur.m);
+  const lpay=1000*(R.Cur.per-(R.o.vp-R.o.vc1));
+  if(lpay>50){ $('r-mgeo').style.opacity='0.45'; $('r-prop').style.opacity='0.45';
+    $('r-mgeon').innerHTML=`<span class="pill warn">launcher pays +${lpay.toFixed(0)} m/s at perigee; GTO mass would not be ${kg(st.m0)}</span>`; }
+  else { $('r-mgeo').style.opacity=''; $('r-prop').style.opacity=''; $('r-mgeon').textContent=`${(100*R.Cur.m/st.m0).toFixed(1)} % of the GTO mass`; }
+  $('t-a-sat').textContent=msn(R.A.sat); $('t-a-tot').textContent=msn(R.A.tot); $('t-a-m').textContent=kg(R.A.m);
+  $('t-b-sat').textContent=msn(R.B.sat); $('t-b-tot').textContent=msn(R.B.tot); $('t-b-m').textContent=kg(R.B.m);
+  $('t-c-sat').textContent=msn(R.Copt.sat); $('t-c-tot').textContent=msn(R.Copt.tot); $('t-c-m').textContent=kg(R.Copt.m);
+  $('opt').setAttribute('aria-pressed',st.lock?'true':'false'); $('opt').textContent=st.lock?'Optimal α (locked)':'Go to optimal α';
+  draw(); plot();
+}
+// ---- inputs
+function bind(id,key,fmt,after){ const r=$(id), n=$(id+'-n');
+  const set=v=>{v=+v; const lo=+n.min, hi=+n.max; if(!isFinite(v)) v=lo; v=Math.min(hi,Math.max(lo,v)); st[key]=v; r.value=v; n.value=fmt(v);};
+  r.addEventListener('input',()=>{set(r.value); after&&after(); update();});
+  n.addEventListener('change',()=>{set(n.value); after&&after(); update();});
+  return set; }
+const clearPreset=()=>document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false'));
+const setLat=bind('lat','lat',v=>v.toFixed(1),clearPreset), setHp=bind('hp','hp',v=>v.toFixed(0),clearPreset);
+bind('al','al',v=>v.toFixed(2),()=>{st.lock=false;});
+$('isp').addEventListener('change',e=>{st.isp=Math.min(480,Math.max(150,+e.target.value||320)); e.target.value=st.isp; update();});
+$('m0').addEventListener('change',e=>{st.m0=Math.min(20000,Math.max(100,+e.target.value||5000)); e.target.value=st.m0; update();});
+$('opt').onclick=()=>{st.lock=!st.lock; if(!st.lock) st.al=R.aopt/D2R; update();};
+const PRE={cape:28.5,kourou:5.2,baik:45.9,eq:0};
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{ setLat(PRE[b.dataset.p]); setHp(185); st.lock=true; st.isp=320; st.m0=5000; $('isp').value=320; $('m0').value=5000;
+  document.querySelectorAll('.presets button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); update(); });
+const views={obl:[-20,-26],edge:[90,-0.001],top:[0,-90]};
+['obl','edge','top'].forEach(k=>$('v-'+k).onclick=()=>{st.view=k; [st.az,st.el]=views[k]; ['obl','edge','top'].forEach(j=>$('v-'+j).setAttribute('aria-pressed',j===k?'true':'false')); draw();});
+$('m-split').onclick=()=>{st.mode='split'; $('m-split').setAttribute('aria-pressed','true'); $('m-lat').setAttribute('aria-pressed','false'); plot();};
+$('m-lat').onclick=()=>{st.mode='lat'; $('m-lat').setAttribute('aria-pressed','true'); $('m-split').setAttribute('aria-pressed','false'); plot();};
+
+// ---- 3-D sketch
+const cv=$('cv'), ctx=cv.getContext('2d'), pl=$('pl'), px=pl.getContext('2d'); let W=0,H=0,PW=0,PH=0,DPR=1;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function resize(){DPR=window.devicePixelRatio||1; let r=cv.getBoundingClientRect(); W=r.width; H=r.height; cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  r=pl.getBoundingClientRect(); PW=r.width; PH=r.height; pl.width=Math.round(PW*DPR); pl.height=Math.round(PH*DPR); draw(); plot();}
+function proj(p){ const a=st.az*D2R, e=st.el*D2R; const xr=p[0]*Math.cos(a)-p[1]*Math.sin(a), yr=p[0]*Math.sin(a)+p[1]*Math.cos(a);
+  return [xr, p[2]*Math.cos(e)-yr*Math.sin(e), yr*Math.cos(e)+p[2]*Math.sin(e)]; }
+function ringPts(rf,inc){ const P=[]; for(let k=0;k<=360;k++){const n=k*D2R, r=rf(n), x=r*Math.cos(n), y=r*Math.sin(n); P.push([x,y*Math.cos(inc),y*Math.sin(inc)]);} return P; }
+function draw(){
+  if(!W||!R) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  const S=Math.min(W,H*1.7)/((st.view==='top'?3.7:2.35)*RGEO), cx=W/2, cy=H/2+(st.view==='top'?0:8);
+  const T=p=>{const q=proj(p); return [cx+q[0]*S, cy-q[1]*S, q[2]];};
+  const e=(RGEO-R.o.r1)/(RGEO+R.o.r1), pT=R.o.at*(1-e*e), incT=R.di-R.al;
+  const curves=[{P:ringPts(()=>RGEO,0),c:css('--geo'),w:2},{P:ringPts(n=>pT/(1+e*Math.cos(n)),incT),c:css('--accent'),w:2.2},{P:ringPts(()=>R.o.r1,R.di),c:css('--earth'),w:2}];
+  const stroke=(front)=>curves.forEach(cu=>{ ctx.strokeStyle=cu.c; ctx.lineWidth=cu.w; ctx.setLineDash(front?[]:[4,4]); ctx.globalAlpha=front?1:0.45; ctx.beginPath(); let pen=false;
+    for(const p of cu.P){const q=T(p); const f=(q[2]<0)===front || st.view==='top'; if(f){ if(!pen){ctx.moveTo(q[0],q[1]); pen=true;} else ctx.lineTo(q[0],q[1]);} else pen=false;} ctx.stroke(); });
+  // line of nodes
+  const n1=T([-1.15*RGEO,0,0]), n2=T([1.15*RGEO,0,0]); ctx.strokeStyle=css('--moon'); ctx.lineWidth=1; ctx.setLineDash([2,4]); ctx.globalAlpha=1; ctx.beginPath(); ctx.moveTo(n1[0],n1[1]); ctx.lineTo(n2[0],n2[1]); ctx.stroke();
+  if(st.view!=='top') stroke(false);
+  ctx.setLineDash([]); ctx.globalAlpha=1; ctx.fillStyle=css('--planet'); ctx.beginPath(); ctx.arc(cx,cy,RE*S,0,7); ctx.fill();
+  stroke(true); ctx.setLineDash([]); ctx.globalAlpha=1;
+  const pp=T([R.o.r1,0,0]), pa=T([-RGEO,0,0]);
+  ctx.fillStyle=css('--ink'); [pp,pa].forEach(q=>{ctx.beginPath(); ctx.arc(q[0],q[1],4.5,0,7); ctx.fill();});
+  ctx.font='12px '+css('--body'); ctx.fillStyle=css('--ink');
+  const narrow=W<560, lp=narrow?`perigee ${(R.al/D2R).toFixed(2)}°`:`perigee burn: turns ${(R.al/D2R).toFixed(2)}°`,
+        la=narrow?`apogee ${(incT/D2R).toFixed(2)}°`:`apogee burn: turns ${(incT/D2R).toFixed(2)}°`;
+  const clampX=(x,t,al)=>{const tw=ctx.measureText(t).width; return al==='left'?Math.min(W-tw-4,Math.max(4,x)):Math.max(tw+4,Math.min(W-4,x));};
+  ctx.textAlign='left'; ctx.fillText(lp, clampX(pp[0]+8,lp,'left'), pp[1]+(st.view==='edge'?26:18));
+  ctx.textAlign='right'; ctx.lineJoin='round'; ctx.lineWidth=5; ctx.strokeStyle=css('--space'); ctx.strokeText(la, clampX(pa[0]-8,la,'right'), pa[1]-14); ctx.fillText(la, clampX(pa[0]-8,la,'right'), pa[1]-14);
+  ctx.textAlign='center'; ctx.fillStyle=css('--geo'); const g=T([0,RGEO,0]); ctx.fillText('GEO ring (equator)', Math.min(W-70,Math.max(70,g[0])), Math.max(52,g[1]-8));
+  $('legend').innerHTML=`<span style="color:${css('--earth')}">parking i = ${st.lat.toFixed(1)}°</span> · <span style="color:${css('--accent')}">GTO i = ${(incT/D2R).toFixed(2)}°</span> · to scale`;
+  cv.setAttribute('aria-label',`Orbit sketch: parking orbit inclined ${st.lat.toFixed(1)} degrees, transfer orbit inclined ${(incT/D2R).toFixed(2)} degrees, GEO ring in the equator. Drag to rotate.`);
+}
+let drag=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId); drag={x:e.clientX,y:e.clientY,az:st.az,el:st.el};});
+cv.addEventListener('pointermove',e=>{ if(!drag) return; st.az=drag.az+(e.clientX-drag.x)*0.4; st.el=Math.max(-90,Math.min(90,drag.el+(e.clientY-drag.y)*0.4)); ['obl','edge','top'].forEach(j=>$('v-'+j).setAttribute('aria-pressed','false')); draw();});
+cv.addEventListener('pointerup',()=>drag=null); cv.addEventListener('pointercancel',()=>drag=null);
+
+// ---- plot
+function plot(){
+  if(!PW||!R) return; px.setTransform(DPR,0,0,DPR,0,0); px.clearRect(0,0,PW,PH);
+  const L=52,Rm=14,Tm=66,Bm=34, w=PW-L-Rm, h=PH-Tm-Bm; let xs,series,xlab,ylab,marks=[];
+  if(st.mode==='split'){
+    const di=R.di, o=R.o, N=120, xmax=Math.max(st.lat,0.5); xs=[...Array(N+1)].map((_,i)=>xmax*i/N);
+    series=[{c:css('--earth'),lab:'total',y:xs.map(a=>1000*(lawcos(o.vc1,o.vp,Math.min(a,st.lat)*D2R)+lawcos(o.va,o.vG,di-Math.min(a,st.lat)*D2R)))},
+            {c:css('--accent'),lab:'apogee (satellite)',y:xs.map(a=>1000*lawcos(o.va,o.vG,di-Math.min(a,st.lat)*D2R)),dash:[5,4]}];
+    xlab='plane change at perigee α (deg)'; ylab='Δv (m/s)';
+    marks=[{x:R.aopt/D2R,y:1000*R.Copt.tot,c:css('--good'),lab:'optimum'},{x:R.al/D2R,y:1000*R.Cur.tot,c:css('--ink'),lab:'current',ring:true}];
+    pl.setAttribute('aria-label',`Total delta-v versus perigee plane-change angle; minimum ${Math.round(1000*R.Copt.tot)} m/s at ${(R.aopt/D2R).toFixed(2)} degrees.`);
+  } else {
+    xs=[...Array(121)].map((_,i)=>i*0.5); const o=R.o;
+    const sol=xs.map(l=>solve(l,st.hp,0,true,st.isp,st.m0));
+    series=[{c:css('--earth'),lab:'(a) worst order',y:sol.map(s=>1000*s.A.sat)},{c:css('--moon'),lab:'(a′) turn at v_a first',y:sol.map(s=>1000*s.S.sat),dash:[2,3]},{c:css('--accent'),lab:'(b) combined',y:sol.map(s=>1000*s.B.sat)},{c:css('--good'),lab:'(c) optimal split',y:sol.map(s=>1000*s.Copt.sat),dash:[5,4]}];
+    xlab='launch latitude φ (deg)'; ylab='satellite Δv (m/s)';
+    marks=[{x:st.lat,y:1000*R.Copt.sat,c:css('--ink'),lab:'current',ring:true}];
+    pl.setAttribute('aria-label','Satellite apogee delta-v versus launch latitude for the four strategies (a), (a prime), (b) and (c).');
+  }
+  let ymin=Infinity,ymax=-Infinity; series.forEach(s=>s.y.forEach(v=>{ymin=Math.min(ymin,v);ymax=Math.max(ymax,v);}));
+  if(ymax-ymin<50){ymin-=25;ymax+=25;} const pad=(ymax-ymin)*0.08; ymin-=pad; ymax+=pad;
+  const xmin=xs[0], xmax=xs[xs.length-1]; const X=x=>L+(x-xmin)/(xmax-xmin||1)*w, Y=y=>Tm+h-(y-ymin)/(ymax-ymin)*h;
+  px.strokeStyle=css('--line'); px.lineWidth=1; px.font='11px '+css('--mono'); px.fillStyle=css('--ink2');
+  const step=niceStep((ymax-ymin)/4); px.textAlign='right';
+  for(let v=Math.ceil(ymin/step)*step; v<=ymax; v+=step){px.beginPath(); px.moveTo(L,Y(v)); px.lineTo(L+w,Y(v)); px.stroke(); px.fillText(String(Math.round(v)),L-5,Y(v)+4);}
+  const xs5=niceStep((xmax-xmin)/6); px.textAlign='center';
+  for(let v=0; v<=xmax+1e-9; v+=xs5){px.fillText(+v.toFixed(2)+'',X(v),Tm+h+14);}
+  px.font='12px '+css('--body'); px.fillText(xlab,L+w/2,PH-6); px.save(); px.translate(12,Tm+h/2); px.rotate(-Math.PI/2); px.fillText(ylab,0,0); px.restore();
+  series.forEach(s=>{px.strokeStyle=s.c; px.lineWidth=2; px.setLineDash(s.dash||[]); px.beginPath(); s.y.forEach((v,i)=>{i?px.lineTo(X(xs[i]),Y(v)):px.moveTo(X(xs[i]),Y(v));}); px.stroke();}); px.setLineDash([]);
+  marks.forEach(m=>{px.fillStyle=m.c; px.strokeStyle=m.c; px.lineWidth=2; px.beginPath(); px.arc(X(m.x),Y(m.y),m.ring?6:4.5,0,7); m.ring?px.stroke():px.fill();});
+  // legend (top right)
+  px.font='12px '+css('--body'); px.textAlign='left'; let lx=L, ly=52;
+  const items=series.map(s=>[s.lab,s.c,s.dash]).concat(marks.map(m=>[m.lab,m.c,null,m.ring?'ring':'dot']));
+  items.forEach(it=>{ const iw=px.measureText(it[0]).width+34; if(lx+iw>PW-Rm && lx>L){lx=L; ly+=16;} px.strokeStyle=it[1]; px.fillStyle=it[1]; px.lineWidth=2;
+    if(it[3]==='dot'){px.beginPath(); px.arc(lx+8,ly-4,4,0,7); px.fill();} else if(it[3]==='ring'){px.beginPath(); px.arc(lx+8,ly-4,5,0,7); px.stroke();}
+    else {px.setLineDash(it[2]||[]); px.beginPath(); px.moveTo(lx,ly-4); px.lineTo(lx+18,ly-4); px.stroke(); px.setLineDash([]);}
+    px.fillStyle=css('--ink2'); px.fillText(it[0],lx+22,ly); lx+=px.measureText(it[0]).width+34; });
+}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x))), f=x/p; return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{draw();plot();});
+new ResizeObserver(resize).observe(document.body);
+// init
+setLat(28.5); setHp(185); $('isp').value=320; $('m0').value=5000;
+update(); requestAnimationFrame(resize);
+window.__gto={solve};
+})();
+</script>
+</html>

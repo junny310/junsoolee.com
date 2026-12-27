@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earth–Mars CRTBP Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ground:#F1EFEC; --panel:#FFFFFF; --ink:#1D1A17; --ink2:#5B5550; --line:#DDD7D1; --soft:#EAE5E0;
+  --accent:#B4441C; --earth:#2563A8; --mars:#B5522B; --sun:#D99A12; --lp:#9B1B30; --cyan:#0F7A8A;
+  --forbid:rgba(70,60,52,0.22); --grid:rgba(60,50,40,0.07); --space:#FAF9F7;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#12100E; --panel:#1B1815; --ink:#EDE8E3; --ink2:#A89F97; --line:#2F2A25; --soft:#25211D;
+    --accent:#EE7A45; --earth:#5B9BE0; --mars:#E07A4F; --sun:#F2B632; --lp:#F0677E; --cyan:#3CC0D0;
+    --forbid:rgba(190,175,160,0.20); --grid:rgba(235,220,205,0.06); --space:#0D0B0A;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#12100E; --panel:#1B1815; --ink:#EDE8E3; --ink2:#A89F97; --line:#2F2A25; --soft:#25211D;
+  --accent:#EE7A45; --earth:#5B9BE0; --mars:#E07A4F; --sun:#F2B632; --lp:#F0677E; --cyan:#3CC0D0;
+  --forbid:rgba(190,175,160,0.20); --grid:rgba(235,220,205,0.06); --space:#0D0B0A;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:12px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:72ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.phases{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px;background:var(--panel)}
+.phases button{font:600 14px var(--body);border:0;border-right:1px solid var(--line);background:transparent;color:var(--ink2);padding:9px 10px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:1px}
+.phases button:last-child{border-right:0}
+.phases button small{font:500 11.5px var(--body);color:var(--ink2)}
+.phases button .num{font:700 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2)}
+.phases button[aria-selected="true"]{background:var(--ink);color:var(--panel)}
+.phases button[aria-selected="true"] small,.phases button[aria-selected="true"] .num{color:color-mix(in srgb,var(--panel) 75%,transparent)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+canvas:active{cursor:grabbing}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 20px)}
+.chip{font:500 12px var(--body);background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px;max-width:calc(100% - 150px)}
+.busy{position:absolute;inset:auto auto 8px 10px;font:600 12px var(--body);color:var(--accent);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 8px}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.timebar output{font:12px var(--mono);min-width:92px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor;white-space:normal}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;background:var(--soft);padding:3px;border-radius:8px}
+.tabs button{flex:1;font:600 13px var(--body);border:0;background:transparent;color:var(--ink2);padding:6px 4px;border-radius:6px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.field{display:grid;grid-template-columns:1fr 110px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .field{grid-template-columns:1fr;margin:0}
+.switch{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-weight:500}
+.switch input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 12.5px var(--body);padding:6px 4px;border:0;border-right:1px solid var(--line);background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.run{width:100%;font:600 14px var(--body);padding:9px;border-radius:8px;border:0;background:var(--ink);color:var(--panel);cursor:pointer;margin-top:4px}
+.handoff:disabled{opacity:.45;cursor:not-allowed}
+.handoff{width:100%;font:600 13px var(--body);padding:7px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;margin-top:8px}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:95ch}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Earth–Mars CRTBP Lab</h1>
+    <p class="sub">A patched three-body mission: leave Earth in the Sun–Earth CRTBP, coast on a heliocentric Hohmann arc, and arrive in the Sun–Mars CRTBP. Change the burns, the launch date and the capture, and see what the Sun does to each.</p>
+  </div>
+  <div class="units" id="units"></div>
+</header>
+
+<div class="phases" role="tablist" aria-label="Mission phase">
+  <button role="tab" id="ph-dep" aria-controls="c-dep" aria-selected="true"><span class="num">Phase 1</span>Depart<small>Sun–Earth CRTBP</small></button>
+  <button role="tab" id="ph-cru" aria-controls="c-cru" aria-selected="false"><span class="num">Phase 2</span>Cruise<small>Heliocentric two-body</small></button>
+  <button role="tab" id="ph-arr" aria-controls="c-arr" aria-selected="false"><span class="num">Phase 3</span>Arrive<small>Sun–Mars CRTBP</small></button>
+</div>
+
+<div class="presets" role="group" aria-label="Examples" id="presets"></div>
+
+<div class="main">
+  <section class="stage" aria-label="Trajectory view">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Trajectory plot. Drag to pan, scroll or pinch to zoom."></canvas>
+      <div class="overlay" id="views"></div>
+      <div class="legend" id="legend"></div>
+      <div class="busy" id="busy" role="status" hidden>Integrating…</div>
+    </div>
+    <div class="timebar">
+      <button id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="Time along trajectory">
+      <output id="tnow">0.00 d</output>
+    </div>
+    <div class="readouts" id="readouts" aria-live="polite"></div>
+  </section>
+
+  <aside>
+    <!-- DEPART -->
+    <div class="card" id="c-dep" role="tabpanel" aria-labelledby="ph-dep">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="dep-tm" aria-selected="true">Mission</button>
+        <button role="tab" id="dep-ts" aria-selected="false">Any state</button>
+      </div>
+      <div id="dep-pm">
+        <h2>Parking orbit &amp; trans-Mars injection</h2>
+        <div class="field"><label for="dh">Parking altitude (km)</label><input type="number" id="dh-n" step="10" min="150" max="2000" aria-label="Parking altitude value"><input type="range" id="dh" min="150" max="2000" step="10"></div>
+        <div class="field"><label for="dth">Burn angle θ (deg)</label><input type="number" id="dth-n" step="0.1" min="0" max="360" aria-label="Burn angle value"><input type="range" id="dth" min="0" max="360" step="0.1"><div class="hint">Counterclockwise from the Sun–Earth line, pointing away from the Sun (rotating frame).</div></div>
+        <div class="field"><label for="ddv">TMI Δv (m/s)</label><input type="number" id="ddv-n" step="0.1" min="0" max="6000" aria-label="TMI delta-v value"><input type="range" id="ddv" min="3000" max="4200" step="0.1"><div class="hint" id="ddv-hint">&nbsp;</div></div>
+        <button class="handoff" id="to-cru">Use this v∞ in Cruise →</button>
+      </div>
+      <div id="dep-ps" hidden>
+        <h2>Initial state, relative to Earth</h2>
+        <div class="row2">
+          <div class="field"><label for="dsx">ξ (km)</label><input type="number" id="dsx" step="1000"></div>
+          <div class="field"><label for="dsy">η (km)</label><input type="number" id="dsy" step="1000"></div>
+          <div class="field"><label for="dsvx">ξ̇ (m/s)</label><input type="number" id="dsvx" step="0.1"></div>
+          <div class="field"><label for="dsvy">η̇ (m/s)</label><input type="number" id="dsvy" step="0.1"></div>
+        </div>
+        <p class="note">Rotating frame, measured from the Earth: ξ points away from the Sun, η along the Earth's orbital motion. Velocities are rotating-frame velocities.</p>
+        <div class="row2" style="margin-top:8px"><button class="chip" id="dep-pick">Pick on plot</button><button class="chip" id="dep-snapb">Snap to…</button></div>
+        <div class="seg" id="dep-snap" hidden style="margin-top:8px"><button data-l="L1">L1</button><button data-l="L2">L2</button></div>
+      </div>
+      <div class="field" style="margin-top:8px"><label for="ddays">Duration (days)</label><input type="number" id="ddays-n" step="5" min="5" max="800" aria-label="Duration value"><input type="range" id="ddays" min="5" max="800" step="5"></div>
+      <button class="run" id="dep-run">Propagate</button>
+    </div>
+
+    <!-- CRUISE -->
+    <div class="card" id="c-cru" role="tabpanel" aria-labelledby="ph-cru" hidden>
+      <h2>Heliocentric cruise</h2>
+      <div class="field"><label for="cv8">Departure v∞ (km/s)</label><input type="number" id="cv8-n" step="0.001" min="0" max="12" aria-label="Departure v-infinity value"><input type="range" id="cv8" min="1.5" max="6" step="0.001"><div class="hint">Hohmann to Mars: 2.945 km/s.</div></div>
+      <div class="field"><label for="cal">v∞ direction α (deg)</label><input type="number" id="cal-n" step="0.1" min="-90" max="90" aria-label="v-infinity direction value"><input type="range" id="cal" min="-60" max="60" step="0.1"><div class="hint">0 = along the Earth's velocity; positive tilts outward, away from the Sun.</div></div>
+      <div class="field"><label for="cph">Mars lead at launch φ₀ (deg)</label><input type="number" id="cph-n" step="0.01" min="-180" max="180" aria-label="Mars phase angle value"><input type="range" id="cph" min="0" max="120" step="0.01"><div class="hint">Launching one day later lowers φ₀ by 0.462°.</div></div>
+      <div class="field"><label for="cdays">Duration (days)</label><input type="number" id="cdays-n" step="5" min="20" max="900" aria-label="Duration value"><input type="range" id="cdays" min="20" max="900" step="5"></div>
+      <button class="run" id="cru-run">Propagate</button>
+      <button class="handoff" id="to-arr">Use arrival v∞ in Arrive →</button>
+    </div>
+
+    <!-- ARRIVE -->
+    <div class="card" id="c-arr" role="tabpanel" aria-labelledby="ph-arr" hidden>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="arr-tm" aria-selected="true">Mission</button>
+        <button role="tab" id="arr-ts" aria-selected="false">Any state</button>
+      </div>
+      <div id="arr-pm">
+        <h2>Approach hyperbola</h2>
+        <div class="field"><label for="av8">Arrival v∞ (km/s)</label><input type="number" id="av8-n" step="0.001" min="0.1" max="10" aria-label="Arrival v-infinity value"><input type="range" id="av8" min="0.5" max="6" step="0.001"></div>
+        <div class="field"><label for="ah">Periapsis altitude (km)</label><input type="number" id="ah-n" step="10" min="100" max="50000" aria-label="Periapsis altitude value"><input type="range" id="ah" min="100" max="20000" step="10"></div>
+        <div class="field"><label for="ath">Periapsis angle θ (deg)</label><input type="number" id="ath-n" step="0.1" min="0" max="360" aria-label="Periapsis angle value"><input type="range" id="ath" min="0" max="360" step="0.1"><div class="hint">From the Sun–Mars line, away from the Sun. 218.2° matches the Hohmann approach for a prograde orbit.</div></div>
+        <div class="seg" role="group" aria-label="Direction around Mars"><button id="a-pro" aria-pressed="true">Prograde</button><button id="a-ret" aria-pressed="false">Retrograde</button></div>
+        <div class="field"><label for="abef">Show approach (days before)</label><input type="number" id="abef-n" step="5" min="0" max="200" aria-label="Days before periapsis"><input type="range" id="abef" min="0" max="200" step="5"></div>
+        <h2 style="margin-top:12px">Mars orbit insertion</h2>
+        <label class="switch"><input type="checkbox" id="moi-on" checked> Burn retrograde at periapsis</label>
+        <div class="field"><label for="amoi">MOI Δv (m/s)</label><input type="number" id="amoi-n" step="1" min="0" max="4000" aria-label="MOI delta-v value"><input type="range" id="amoi" min="0" max="2500" step="1"><div class="hint" id="amoi-hint">&nbsp;</div></div>
+      </div>
+      <div id="arr-ps" hidden>
+        <h2>Initial state, relative to Mars</h2>
+        <div class="row2">
+          <div class="field"><label for="asx">ξ (km)</label><input type="number" id="asx" step="1000"></div>
+          <div class="field"><label for="asy">η (km)</label><input type="number" id="asy" step="1000"></div>
+          <div class="field"><label for="asvx">ξ̇ (m/s)</label><input type="number" id="asvx" step="0.1"></div>
+          <div class="field"><label for="asvy">η̇ (m/s)</label><input type="number" id="asvy" step="0.1"></div>
+        </div>
+        <p class="note">Rotating frame, measured from Mars: ξ points away from the Sun, η along Mars' orbital motion.</p>
+        <div class="row2" style="margin-top:8px"><button class="chip" id="arr-pick">Pick on plot</button><button class="chip" id="arr-snapb">Snap to…</button></div>
+        <div class="seg" id="arr-snap" hidden style="margin-top:8px"><button data-l="L1">L1</button><button data-l="L2">L2</button></div>
+      </div>
+      <div class="field" style="margin-top:8px"><label for="adays">Duration after periapsis (days)</label><input type="number" id="adays-n" step="5" min="5" max="730" aria-label="Duration value"><input type="range" id="adays" min="5" max="730" step="5"></div>
+      <button class="run" id="arr-run">Propagate</button>
+    </div>
+
+    <div class="card" id="c-disp">
+      <h2>Display</h2>
+      <div class="seg" role="group" aria-label="Frame" id="frames">
+        <button data-f="rot" aria-pressed="true">Rotating</button>
+        <button data-f="inP" aria-pressed="false" id="f-inP">Inertial, planet</button>
+        <button data-f="inS" aria-pressed="false">Inertial, Sun</button>
+      </div>
+      <div id="zvcbox">
+        <label class="switch"><input type="checkbox" id="zvc" checked> Zero-velocity curve (shade forbidden region)</label>
+        <div class="field"><label for="cz-n">ZVC uses C =</label><input type="number" id="cz-n" step="0.000001" aria-label="Jacobi constant for the zero-velocity curve"><div class="hint"><label class="switch" style="margin:0"><input type="checkbox" id="czlock" checked> Follow the spacecraft's C (after the last burn)</label></div></div>
+        <label class="switch"><input type="checkbox" id="lpts" checked> Lagrange points</label>
+        <table class="ctable" id="ctable" aria-label="Jacobi constant at the Lagrange points"></table>
+        <p class="note">Here C = 2Ω − v², so a larger C means less energy. The class notes use C<sub>class</sub> = v²/2 − Ω = −C/2 (in units of V*²), so there a larger value means more energy.</p>
+        <p class="note">C − 3 is tiny in these systems, so C is shown to 6–8 decimals. The ZVC is drawn only in the rotating frame.</p>
+      </div>
+      <p class="note" id="cru-note" hidden>Cruise is a Sun-only (two-body) arc: the planets' gravity is ignored here and handled in the Depart and Arrive phases. Positions are Sun-centered and inertial.</p>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: planar, circular, coplanar planetary orbits; burns instantaneous and tangential. GM☉ = 1.32712×10¹¹, GM⊕ = 398,600.4, GM♂ = 42,828.4 km³/s²; R⊕ = 6,378 km, R♂ = 3,390 km; 1 AU = 149,597,871 km; Mars at 1.52368 AU. Integrator: adaptive Dormand–Prince 5(4), relative tolerance 10⁻¹¹. Companion to the AESP 420 lecture note on an Earth–Mars CRTBP example.</p>
+</div>
+
+<script>
+(()=>{
+const GM_S=1.32712440018e11, GM_E=398600.4418, GM_M=42828.37, AU=149597870.7, aM=1.523679, RE=6378.137, RMa=3389.5, DAYS=86400;
+function mkSys(GM2,L,R2,name,LPx,CLs){ const mu=GM2/(GM_S+GM2), n=Math.sqrt((GM_S+GM2)/L**3); return {mu,L,n,T:1/n,V:L*n,GM2,R2,name,LPx,CL:CLs,day:DAYS/(1/n)}; }
+const SE=mkSys(GM_E,AU,RE,'Earth',{L1:0.9900265938,L2:1.0100341165,L3:-1.0000012515},{L1:3.00089069,L2:3.00088669,L3:3.00000300,L4:2.99999700});
+const SM=mkSys(GM_M,aM*AU,RMa,'Mars',{L1:0.9952513270,L2:1.0047631065,L3:-1.0000001345},{L1:3.00020249,L2:3.00020206,L3:3.00000032,L4:2.99999968});
+function LPs(S){return {L1:[S.LPx.L1,0],L2:[S.LPx.L2,0],L3:[S.LPx.L3,0],L4:[0.5-S.mu,Math.sqrt(3)/2],L5:[0.5-S.mu,-Math.sqrt(3)/2]};}
+const om2=(S,x,y)=>{const mu=S.mu,r1=Math.hypot(x+mu,y),r2=Math.hypot(x-1+mu,y);return x*x+y*y+2*(1-mu)/r1+2*mu/r2;};
+const jac=(S,s)=>om2(S,s[0],s[1])-s[2]*s[2]-s[3]*s[3];
+function dCR(S){const mu=S.mu; return s=>{const x=s[0],y=s[1],r1=Math.hypot(x+mu,y),r2=Math.hypot(x-1+mu,y),a=(1-mu)/(r1*r1*r1),b=mu/(r2*r2*r2);
+  return [s[2],s[3],2*s[3]+x-a*(x+mu)-b*(x-1+mu),-2*s[2]+y-a*y-b*y];};}
+const GMC=1-SE.mu; // Sun GM in Sun-Earth units
+const d2B=s=>{const r=Math.hypot(s[0],s[1]),k=GMC/(r*r*r);return [s[2],s[3],-k*s[0],-k*s[1]];};
+// Dormand–Prince 5(4)
+const A=[[],[1/5],[3/40,9/40],[44/45,-56/15,32/9],[19372/6561,-25360/2187,64448/6561,-212/729],[9017/3168,-355/33,46732/5247,49/176,-5103/18656],[35/384,0,500/1113,125/192,-2187/6784,11/84]];
+const E=[71/57600,0,-71/16695,71/1920,-17253/339200,22/525,-1/40];
+function lin(s,h,cs,ks){const o=s.slice();for(let j=0;j<cs.length;j++){const c=cs[j];if(!c)continue;const k=ks[j];for(let i=0;i<4;i++)o[i]+=h*c*k[i];}return o;}
+function propagate(f,s0,tEnd,o){
+  o=o||{}; const dir=tEnd<0?-1:1, rtol=o.rtol||1e-11, atol=o.atol||1e-14, hmax=o.hmax||0.02, maxN=o.maxN||2500000;
+  let t=0,s=s0.slice(),h=dir*1e-6,k1=f(s),n=0,stride=1,cnt=0; const pts=[[0,...s]]; let stop=null,tStop=null;
+  while(dir*(tEnd-t)>1e-15 && n<maxN){
+    if(dir*(t+h-tEnd)>0) h=tEnd-t;
+    const k2=f(lin(s,h,A[1],[k1])),k3=f(lin(s,h,A[2],[k1,k2])),k4=f(lin(s,h,A[3],[k1,k2,k3])),k5=f(lin(s,h,A[4],[k1,k2,k3,k4])),k6=f(lin(s,h,A[5],[k1,k2,k3,k4,k5]));
+    const sn=lin(s,h,A[6],[k1,k2,k3,k4,k5,k6]),k7=f(sn),K=[k1,k2,k3,k4,k5,k6,k7];
+    let err=0; for(let i=0;i<4;i++){let e=0;for(let j=0;j<7;j++)e+=E[j]*K[j][i]; e*=h; err=Math.max(err,Math.abs(e)/(atol+rtol*Math.max(Math.abs(s[i]),Math.abs(sn[i]))));}
+    n++;
+    if(!isFinite(err)){stop='bad';break;}
+    if(err<=1){ t+=h; s=sn; k1=k7; cnt++;
+      const ev=o.event?o.event(t,s):null;
+      if(cnt%stride===0||ev) pts.push([t,...s]);
+      if(pts.length>160000){let j=0;for(let i=0;i<pts.length;i+=2)pts[j++]=pts[i];pts.length=j;stride*=2;}
+      if(ev){ if(ev.stop){stop=ev.kind;tStop=t;break;} }
+    }
+    const fac=Math.min(5,Math.max(0.2,0.9*Math.pow(err||1e-10,-0.2))); h*=fac; if(Math.abs(h)>hmax) h=dir*hmax;
+  }
+  if(pts[pts.length-1][0]!==t) pts.push([t,...s]);
+  return {pts,stop,t,s,n,truncated:!stop && dir*(tEnd-t)>1e-9};
+}
+function rk4(f,s,t0,t1,N){const h=(t1-t0)/N;let x=s.slice();for(let i=0;i<N;i++){const a=f(x),b=f(x.map((v,j)=>v+h/2*a[j])),c=f(x.map((v,j)=>v+h/2*b[j])),d=f(x.map((v,j)=>v+h*c[j]));x=x.map((v,j)=>v+h/6*(a[j]+2*b[j]+2*c[j]+d[j]));}return x;}
+// planet-centered circular / hyperbolic states -> rotating frame
+function circState(S,hkm,dvkms,thdeg,retro){ const th=thdeg*Math.PI/180, r=(S.R2+hkm)/S.L, v=(Math.sqrt(S.GM2/(S.R2+hkm))+dvkms)/S.V, sg=retro?-1:1;
+  const x=1-S.mu+r*Math.cos(th), y=r*Math.sin(th), vxi=-sg*v*Math.sin(th), vyi=sg*v*Math.cos(th)+(1-S.mu); return [x,y,vxi+y,vyi-x]; }
+function toInert(S,t,s){const c=Math.cos(t),sn=Math.sin(t),x=s[0],y=s[1],vx=s[2]-y,vy=s[3]+x;return [c*x-sn*y,sn*x+c*y,c*vx-sn*vy,sn*vx+c*vy];}
+function helio(S,t,s){ // osculating orbit about the Sun (GM = 1-mu), in units of L
+  const I=toInert(S,t,s),c=Math.cos(t),sn=Math.sin(t); const X=I[0]+S.mu*c,Y=I[1]+S.mu*sn,VX=I[2]-S.mu*sn,VY=I[3]+S.mu*c;
+  const r=Math.hypot(X,Y),v2=VX*VX+VY*VY,gm=1-S.mu,a=1/(2/r-v2/gm),hz=X*VY-Y*VX,e=Math.sqrt(Math.max(0,1-hz*hz/(gm*a))); return {a,e,rp:a*(1-e),ra:a*(1+e)};}
+function planetRel(S,s){ // planet-relative inertial position & velocity (km, km/s)
+  const rx=s[0]-1+S.mu, ry=s[1], vx=s[2]-ry, vy=s[3]+rx; return {r:Math.hypot(rx,ry)*S.L, v:Math.hypot(vx,vy)*S.V, rx,ry,vx,vy};}
+
+// ---------------- state
+const $=id=>document.getElementById(id);
+const st={phase:'dep', frame:{dep:'inS',cru:'inS',arr:'rot'}, zvc:true, lpts:true, czLock:true, czP:{dep:3.0009,arr:3.0002},
+  dep:{mode:'m',h:300,th:298.1,dv:3586.1,days:300,sx:1501532-0,sy:0,svx:0,svy:0},
+  cru:{v8:2.9446,al:0,ph:44.34,days:300},
+  arr:{mode:'m',v8:2.647,h:400,th:218.2,retro:false,bef:60,moiOn:true,moi:800,days:100,sx:-1082335,sy:0,svx:0,svy:0}};
+const res={dep:null,cru:null,arr:null}; const view={dep:null,cru:null,arr:null};
+let anim={on:false,idx:0}, pick=null;
+function bind(id,obj,key,fmt){const r=$(id),n=$(id+'-n');const set=v=>{v=+v; const lo=n&&n.min!==''?+n.min:+r.min, hi=n&&n.max!==''?+n.max:+r.max; if(!isFinite(v)) v=lo; v=Math.min(hi,Math.max(lo,v)); st[obj][key]=v;if(r)r.value=v;if(n)n.value=fmt?fmt(v):v;};
+  if(r) r.addEventListener('input',()=>{set(r.value);clearPreset();schedule();}); if(n) n.addEventListener('change',()=>{set(n.value);clearPreset();schedule();}); return set;}
+const S_={
+ dh:bind('dh','dep','h'), dth:bind('dth','dep','th',v=>v.toFixed(1)), ddv:bind('ddv','dep','dv',v=>v.toFixed(1)), ddays:bind('ddays','dep','days'),
+ cv8:bind('cv8','cru','v8',v=>v.toFixed(4)), cal:bind('cal','cru','al',v=>v.toFixed(1)), cph:bind('cph','cru','ph',v=>v.toFixed(2)), cdays:bind('cdays','cru','days'),
+ av8:bind('av8','arr','v8',v=>v.toFixed(3)), ah:bind('ah','arr','h'), ath:bind('ath','arr','th',v=>v.toFixed(1)), abef:bind('abef','arr','bef'), amoi:bind('amoi','arr','moi'), adays:bind('adays','arr','days')};
+[['dsx','dep','sx'],['dsy','dep','sy'],['dsvx','dep','svx'],['dsvy','dep','svy'],['asx','arr','sx'],['asy','arr','sy'],['asvx','arr','svx'],['asvy','arr','svy']].forEach(([id,o,k])=>$(id).addEventListener('change',e=>{st[o][k]=+e.target.value;clearPreset();schedule();}));
+function syncAll(){ const d=st.dep,c=st.cru,a=st.arr; S_.dh(d.h);S_.dth(d.th);S_.ddv(d.dv);S_.ddays(d.days);S_.cv8(c.v8);S_.cal(c.al);S_.cph(c.ph);S_.cdays(c.days);
+  S_.av8(a.v8);S_.ah(a.h);S_.ath(a.th);S_.abef(a.bef);S_.amoi(a.moi);S_.adays(a.days); $('moi-on').checked=a.moiOn;
+  ['sx','sy','svx','svy'].forEach(k=>{$('d'+k).value=d[k];$('a'+k).value=a[k];});
+  $('a-pro').setAttribute('aria-pressed',!a.retro); $('a-ret').setAttribute('aria-pressed',a.retro);
+  setMode('dep',d.mode); setMode('arr',a.mode); }
+$('moi-on').addEventListener('change',e=>{st.arr.moiOn=e.target.checked;clearPreset();schedule();});
+$('a-pro').onclick=()=>{st.arr.retro=false;syncAll();clearPreset();schedule();}; $('a-ret').onclick=()=>{st.arr.retro=true;syncAll();clearPreset();schedule();};
+function setMode(ph,m){st[ph].mode=m; $(ph+'-tm').setAttribute('aria-selected',m==='m'); $(ph+'-ts').setAttribute('aria-selected',m==='s'); $(ph+'-pm').hidden=m!=='m'; $(ph+'-ps').hidden=m!=='s';}
+['dep','arr'].forEach(ph=>{ $(ph+'-tm').onclick=()=>{setMode(ph,'m');clearPreset();schedule();}; $(ph+'-ts').onclick=()=>{setMode(ph,'s');clearPreset();schedule();};
+  $(ph+'-snapb').onclick=()=>{$(ph+'-snap').hidden=!$(ph+'-snap').hidden;};
+  $(ph+'-snap').querySelectorAll('button').forEach(b=>b.onclick=()=>{const S=ph==='dep'?SE:SM; st[ph].sx=Math.round((S.LPx[b.dataset.l]-1+S.mu)*S.L); st[ph].sy=0; st[ph].svx=0; st[ph].svy=0; syncAll(); clearPreset(); schedule();});
+  $(ph+'-pick').onclick=()=>{pick=pick?null:ph; $(ph+'-pick').textContent=pick?'Click the plot…':'Pick on plot'; $(ph+'-pick').setAttribute('aria-pressed',!!pick); if(pick&&st.frame[ph]!=='rot') setFrame('rot');};
+  $(ph+'-run').onclick=()=>compute(); });
+$('cru-run').onclick=()=>compute();
+$('zvc').onchange=e=>{st.zvc=e.target.checked;draw();}; $('lpts').onchange=e=>{st.lpts=e.target.checked;draw();};
+$('czlock').onchange=e=>{st.czLock=e.target.checked; const R=res[st.phase]; if(st.czLock&&R&&st.phase!=='cru'){st.czP[st.phase]=R.C; $('cz-n').value=R.C.toFixed(8);} zc=null; draw();}; $('cz-n').onchange=e=>{st.czP[st.phase]=+e.target.value;st.czLock=false;$('czlock').checked=false;zc=null;draw();};
+$('frames').querySelectorAll('button').forEach(b=>b.onclick=()=>setFrame(b.dataset.f));
+function setFrame(f){ if(st.phase==='cru') f='inS'; if(pick && f!=='rot') cancelPick(); st.frame[st.phase]=f; $('frames').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f)); fitView(defaultView()); }
+const dirty={dep:1,cru:1,arr:1};
+let timer=null; function schedule(){dirty[st.phase]=1; clearTimeout(timer);timer=setTimeout(compute,350);}
+function cancelPick(){ if(!pick) return; const ph=pick; pick=null; $(ph+'-pick').textContent='Pick on plot'; $(ph+'-pick').setAttribute('aria-pressed','false'); }
+
+// ---------------- compute per phase
+function compute(){ clearTimeout(timer); $('busy').hidden=false; setTimeout(()=>{ try{ ({dep:compDep,cru:compCru,arr:compArr})[st.phase](); dirty[st.phase]=0; } finally { $('busy').hidden=true; }
+  anim.idx=res[st.phase].all.length-1; $('scrub').value=1000; zc=null; renderReadouts(); draw(); },20); }
+function compDep(){
+  const S=SE,d=st.dep,f=dCR(S); let s0;
+  if(d.mode==='m') s0=circState(S,d.h,d.dv/1000,d.th,false); else s0=[1-S.mu+d.sx/S.L,d.sy/S.L,(d.svx/1000)/S.V,(d.svy/1000)/S.V];
+  let tExit=null,exSide=0,rmax=0,tRmax=0,tCross=null,tDrift=null,lt=0,ld=0,lr=Math.hypot(s0[0]+S.mu,s0[1]);
+  const ev=(t,s)=>{const rp=Math.hypot(s[0]-1+S.mu,s[1]); if(rp<S.R2/S.L) return {stop:true,kind:'impact'}; if(Math.hypot(s[0]+S.mu,s[1])<695700/S.L) return {stop:true,kind:'sun'};
+    if(tExit===null && rp*S.L>3e6){tExit=t;exSide=Math.sign(s[0]-1+S.mu);} const rs=Math.hypot(s[0]+S.mu,s[1]); if(rs>rmax){rmax=rs;tRmax=t;} if(tCross===null&&rs>=aM) tCross=lt+(t-lt)*(aM-lr)/(rs-lr||1); lr=rs; const dd=Math.hypot(s[0]-s0[0],s[1]-s0[1])*S.L; if(tDrift===null&&dd>5e5) tDrift=lt+(t-lt)*(5e5-ld)/(dd-ld||1); ld=dd; lt=t; return null;};
+  const a=propagate(f,s0,d.days*S.day,{event:ev,hmax:0.001});
+  res.dep={S,all:a.pts,segs:[{pts:a.pts,col:'--accent'}],C:jac(S,s0),stop:a.stop,tStop:a.t,tExit,exSide,rmax,tRmax,tCross,tDrift,s0,truncated:a.truncated,rp0:planetRel(S,s0)};
+  if(st.czLock){st.czP.dep=res.dep.C;}
+}
+const nM=Math.sqrt((GM_S+GM_M)/(aM*AU)**3)*SE.T; // Mars mean motion in Sun-Earth time units
+function marsPos(t){const p=st.cru.ph*Math.PI/180+nM*t;return [aM*Math.cos(p),aM*Math.sin(p),-aM*nM*Math.sin(p),aM*nM*Math.cos(p)];}
+function compCru(){
+  const c=st.cru, al=c.al*Math.PI/180, v=c.v8/SE.V; const s0=[1,0,v*Math.sin(al),1+v*Math.cos(al)];
+  const a=propagate(d2B,s0,c.days*SE.day,{hmax:0.002,rtol:1e-12});
+  const P=a.pts; let im=0,dm=1e9; for(let i=0;i<P.length;i++){const m=marsPos(P[i][0]); const d=Math.hypot(P[i][1]-m[0],P[i][2]-m[1]); if(d<dm){dm=d;im=i;}}
+  // refine closest approach
+  const i0=Math.max(0,im-1), i1=Math.min(P.length-1,im+1); const base=P[i0].slice(1), t0=P[i0][0];
+  const F=tt=>{const s=rk4(d2B,base,t0,tt,30), m=marsPos(tt); return Math.hypot(s[0]-m[0],s[1]-m[1]);};
+  let lo=t0,hi=P[i1][0]; const g=0.618034; for(let k=0;k<60;k++){const c1=hi-g*(hi-lo),c2=lo+g*(hi-lo); if(F(c1)<F(c2)) hi=c2; else lo=c1;}
+  const tm=(lo+hi)/2, sm=rk4(d2B,base,t0,tm,30), m=marsPos(tm);
+  let rmax=0,tR=0; for(const p of P){const r=Math.hypot(p[1],p[2]); if(r>rmax){rmax=r;tR=p[0];}}
+  res.cru={S:SE,all:P,segs:[{pts:P,col:'--accent'}],dmin:F(tm)*AU,tmin:tm,vrel:Math.hypot(sm[2]-m[2],sm[3]-m[3])*SE.V,rmax,tR,
+    rp:(()=>{const r=1,v2=s0[2]**2+s0[3]**2,aa=1/(2/r-v2/GMC),hz=s0[3],e=Math.sqrt(Math.max(0,1-hz*hz/(GMC*aa)));return {a:aa,e,ra:aa*(1+e),rp:aa*(1-e)};})()};
+}
+function compArr(){
+  const S=SM,a=st.arr,f=dCR(S); let segs=[],all=[],s0,C0,C1,moiDone=false,sb=null,vp=null,hb=null;
+  const esc=0.02, rpl=S.R2/S.L; let tEsc=null;
+  const evF=(t,s)=>{const d=Math.hypot(s[0]-1+S.mu,s[1]); if(d<rpl) return {stop:true,kind:'impact'}; if(Math.hypot(s[0]+S.mu,s[1])<695700/S.L) return {stop:true,kind:'sun'}; if(tEsc===null&&d>esc) tEsc=t; return null;};
+  if(a.mode==='m'){
+    const rp=S.R2+a.h; vp=Math.sqrt(a.v8*a.v8+2*S.GM2/rp); const vc=Math.sqrt(S.GM2/rp);
+    s0=circState(S,a.h,vp-vc,a.th,a.retro); C0=jac(S,s0);
+    if(a.bef>0){ const b=propagate(f,s0,-a.bef*S.day,{hmax:0.001,event:(t,s)=>Math.hypot(s[0]-1+S.mu,s[1])<rpl?{stop:true,kind:'impact'}:null}); sb=b.pts.slice().reverse(); hb=helio(S,b.t,b.s); segs.push({pts:sb,col:'--accent'}); all=sb.slice(); }
+    let s1=s0; if(a.moiOn){ const dv=Math.min(a.moi/1000,vp); s1=circState(S,a.h,vp-dv-vc,a.th,a.retro); moiDone=true; }
+    C1=jac(S,s1);
+    const fw=propagate(f,s1,a.days*S.day,{hmax:0.001,event:evF});
+    segs.push({pts:fw.pts,col:moiDone?'--cyan':'--accent',burn:moiDone}); all=all.concat(fw.pts.slice(sb?1:0));
+    res.arr={S,all,segs,C0,C:C1,moiDone,stop:fw.stop,tStop:fw.t,tEsc,vp,vc,vesc:Math.SQRT2*vc,hb,s1,rp,moi:moiDone?Math.min(a.moi/1000,vp):0,bef:a.bef,truncated:fw.truncated};
+  } else {
+    s0=[1-S.mu+a.sx/S.L,a.sy/S.L,(a.svx/1000)/S.V,(a.svy/1000)/S.V]; C1=jac(S,s0);
+    const fw=propagate(f,s0,a.days*S.day,{hmax:0.001,event:evF}); segs.push({pts:fw.pts,col:'--accent'});
+    res.arr={S,all:fw.pts,segs,C0:C1,C:C1,moiDone:false,stop:fw.stop,tStop:fw.t,tEsc,free:true,truncated:fw.truncated,sx:a.sx,sy:a.sy};
+  }
+  if(st.czLock) st.czP.arr=res.arr.C;
+}
+
+// ---------------- readouts
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function ro(k,v,n){return `<div class="ro"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n||'&nbsp;'}</div></div>`;}
+const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+function neckText(S,C){return C>S.CL.L1?'> C(L1): necks closed':C>S.CL.L2?'L1 neck open':C>S.CL.L3?'L1 and L2 open':C>S.CL.L4?'L1–L3 open':'< C(L4): nowhere forbidden'}
+function renderReadouts(){
+  const ph=st.phase, R=res[ph]; let h='';
+  if(ph==='dep'){ const S=R.S, D=S.day;
+    let o; if(R.stop==='impact') o=pill('bad',`Hits the Earth (day ${fmt(R.tStop/D,1)})`);
+      else if(R.tExit!==null) o=pill('good',`Leaves Earth's neighborhood (day ${fmt(R.tExit/D,0)}, ${R.exSide>0?'anti-Sun, L2 side':'sunward, L1 side'})`);
+      else o=pill('neutral','Stays near the Earth');
+    if(R.stop==='bad') o=pill('bad','Invalid state (inside a body?)'); if(R.stop==='sun') o=pill('bad','Falls into the Sun');
+    if(R.truncated) o=pill('warn',`Integration stopped at day ${fmt(R.tStop/D,1)} (step limit)`);
+    const near=R.tCross===null&&R.rmax>=aM-1e-4, cross=R.tCross!==null? `${fmt(R.tCross/D,1)} d`: near? `day ${fmt(R.tRmax/D,1)}`:'no';
+    h+=ro('Outcome',o,'"neighborhood" = within 3 million km');
+    h+=ro('Jacobi C',R.C.toFixed(8),neckText(S,R.C));
+    h+=ro('Farthest from Sun',`${R.rmax.toFixed(4)} AU`,`day ${fmt(R.tRmax/D,1)} · Mars orbit 1.5237 AU`);
+    h+=ro('Reaches Mars orbit',cross,R.tCross!==null?'first crossing of 1.5237 AU': near? `at aphelion, ${fmt((aM-R.rmax)*AU)} km short (inside Mars' SOI)`:`falls ${fmt((aM-R.rmax)*AU)} km short`);
+    if(st.dep.mode==='m'){ const v8=eqV8(R); h+=ro('Equivalent v∞',v8!==null?`${v8.toFixed(4)} km/s`:'—',v8!==null?'tangential v∞ at 1 AU with the same aphelion (sent to Cruise)':'does not get beyond 1 AU'); }
+    else h+=ro('Drifts 500,000 km',R.tDrift!==null?`day ${fmt(R.tDrift/D,1)}`:'not yet',`from the start point (${fmt(R.rp0.r)} km from Earth)`);
+  } else if(ph==='cru'){ const D=SE.day, soi=577000;
+    const o=R.dmin<soi? pill('good','Enters Mars’ sphere of influence') : pill('warn',`Misses Mars by ${fmt(R.dmin/1e6,2)} million km`);
+    h+=ro('Outcome',o,'SOI radius 577,000 km');
+    h+=ro('Closest to Mars',`${fmt(R.dmin)} km`,`day ${fmt(R.tmin/D,1)} (center to center, Mars gravity off)`);
+    h+=ro('Arrival v∞',`${R.vrel.toFixed(3)} km/s`,'relative to Mars at closest approach');
+    h+=ro('Transfer orbit',`${R.rp.rp.toFixed(3)} × ${R.rp.ra.toFixed(3)} AU`,`perihelion × aphelion · a = ${R.rp.a.toFixed(4)} AU`);
+    h+=ro('Next window','780 days','synodic period (φ₀ repeats)');
+  } else { const S=R.S, D=S.day;
+    const after=R.moiDone?'after MOI':'';
+    let o; if(R.stop==='impact' && (R.tEsc===null||R.tEsc>R.tStop)) o=pill('bad',`Hits Mars (day ${fmt(R.tStop/D,1)})`);
+      else if(R.tEsc!==null) o=pill(R.moiDone?'warn':'neutral',R.moiDone?`Escapes Mars (day ${fmt(R.tEsc/D,0)})`:`Flyby, leaves Mars (day ${fmt(R.tEsc/D,0)})`);
+      else o=pill(R.C>S.CL.L1?'good':'warn',R.C>S.CL.L1?`Captured for ${fmt(R.tStop/D,0)} days`:`Still near Mars at day ${fmt(R.tStop/D,0)} (not trapped)`);
+    if(R.stop==='bad') o=pill('bad','Invalid state (inside a body?)'); if(R.stop==='sun') o=pill('bad','Falls into the Sun');
+    if(R.truncated) o=pill('warn',`Integration stopped at day ${fmt(R.tStop/D,1)} (step limit)`);
+    h+=ro('Outcome',o,'escape = beyond 4.6 million km');
+    h+=ro('Jacobi C',R.C.toFixed(8),(R.moiDone?`before MOI ${R.C0.toFixed(6)} · `:'')+neckText(S,R.C));
+    if(!R.free){
+      h+=ro('At periapsis',`${R.vp.toFixed(3)} km/s`,`v_esc ${R.vesc.toFixed(3)} · v_circ ${R.vc.toFixed(3)} km/s`);
+      const v1=Math.max(0,R.vp-R.moi), rp=R.rp, en=v1*v1/2-S.GM2/rp;
+      if(v1<1e-9) h+=ro('Orbit '+after,'none','burn cancels all speed: falls onto Mars');
+      else if(en<0){ const aa=-S.GM2/(2*en), r2=2*aa-rp, hi=Math.max(rp,r2), lo=Math.min(rp,r2), T=2*Math.PI*Math.sqrt(aa**3/S.GM2)/86400; h+=ro('Orbit '+after,`${fmt(hi-S.R2)} km apo`,`two-body: period ${T<1?(T*24).toFixed(2)+' h':T.toFixed(2)+' d'}, peri ${fmt(lo-S.R2)} km alt`); }
+      else h+=ro('Orbit '+after,'hyperbolic',`two-body v∞ = ${Math.sqrt(2*en).toFixed(3)} km/s`);
+      h+=ro('Approach heliocentric orbit',R.hb?`${(R.hb.rp*aM).toFixed(4)} × ${(R.hb.ra*aM).toFixed(4)} AU`:'—',R.hb?`at ${R.bef} d before periapsis; Hohmann is 1.0000 × 1.5237`:'set days before > 0');
+    } else h+=ro('Start distance',`${fmt(Math.hypot(R.sx,R.sy))} km`,'from Mars');
+    if(!R.free){ $('amoi-hint').textContent=`Two-body capture needs ${(1000*(R.vp-R.vesc)).toFixed(0)} m/s; circular orbit ${(1000*(R.vp-R.vc)).toFixed(0)} m/s.`; }
+  }
+  $('readouts').innerHTML=h;
+  if(ph==='dep'){ const r=RE+st.dep.h, vc=Math.sqrt(GM_E/r), v8=2.9446; $('ddv-hint').textContent=`Circular ${vc.toFixed(3)} km/s. Two-body Hohmann ${(1000*(Math.sqrt(v8*v8+2*GM_E/r)-vc)).toFixed(0)} m/s; parabolic escape ${(1000*(Math.SQRT2-1)*vc).toFixed(0)} m/s.`;
+    $('to-cru').disabled= st.dep.mode!=='m' || eqV8(res.dep)===null; }
+  // C table / display
+  const S=ph==='dep'?SE:SM;
+  $('ctable').innerHTML= ph==='cru'?'':`<tr><td>C at L1</td><td>${S.CL.L1.toFixed(8)}</td></tr><tr><td>C at L2</td><td>${S.CL.L2.toFixed(8)}</td></tr><tr><td>C at L3</td><td>${S.CL.L3.toFixed(8)}</td></tr><tr><td>C at L4, L5</td><td>${S.CL.L4.toFixed(8)}</td></tr>`;
+  if(ph!=='cru') $('cz-n').value=(st.czLock?res[ph].C:st.czP[ph]).toFixed(8);
+}
+
+// ---------------- drawing (world coordinates in km)
+const cv=$('cv'), ctx=cv.getContext('2d'); let W=0,H=0,DPR=1, zc=null;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function resize(){const r=cv.getBoundingClientRect();DPR=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);zc=null;if(!view[st.phase])fitView(defaultView());draw();}
+function V(){return view[st.phase];}
+const X=x=>W/2+(x-V().cx)*V().sc, Y=y=>H/2-(y-V().cy)*V().sc, iX=p=>(p-W/2)/V().sc+V().cx, iY=p=>-(p-H/2)/V().sc+V().cy;
+function defaultView(){const f=st.frame[st.phase]; if(st.phase==='cru'||f==='inS') return 'orbit'; return st.phase==='dep'?'wide':'hill';}
+const VIEWS={dep:{near:['Earth ±0.1M km',1e5],hill:['L1–L2',2e6],wide:['±20M km',2e7],orbit:['Mars orbit',1.9*AU]},
+             cru:{orbit:['Inner solar system',1.9*AU],mars:['Mars ±3M km',3e6,'mars']},
+             arr:{near:['Mars ±0.1M km',1e5],hill:['L1–L2',1.5e6],wide:['±10M km',1e7],orbit:['Mars orbit',1.9*AU]}};
+function renderViews(){ const vs=VIEWS[st.phase]; $('views').innerHTML=Object.entries(vs).map(([k,v])=>`<button class="chip" data-v="${k}">${v[0]}</button>`).join('');
+  $('views').querySelectorAll('button').forEach(b=>b.onclick=()=>{ const f=st.frame[st.phase];
+    if(b.dataset.v==='orbit'&&st.phase!=='cru'&&f!=='inS') setFrame('inS'); else if(b.dataset.v!=='orbit'&&st.phase!=='cru'&&f==='inS') setFrame('rot'); fitView(b.dataset.v); }); }
+function fitView(k){ const v=VIEWS[st.phase][k]||Object.values(VIEWS[st.phase])[0]; let cx=0,cy=0;
+  if(st.phase==='cru'&&v[2]==='mars'&&res.cru){const m=marsPos(res.cru.tmin); cx=m[0]*AU; cy=m[1]*AU;}
+  if(st.phase!=='cru'&&st.frame[st.phase]==='inS'){cx=0;cy=0;}
+  view[st.phase]={cx,cy,sc:Math.min(W,H)/(2*v[1])}; zc=null; draw(); }
+// transform rotating state point -> world km
+function world(p){ const ph=st.phase; if(ph==='cru') return [p[1]*AU,p[2]*AU];
+  const S=res[ph].S, f=st.frame[ph], t=p[0];
+  if(f==='rot') return [(p[1]-1+S.mu)*S.L, p[2]*S.L];
+  const c=Math.cos(t),s=Math.sin(t);
+  if(f==='inP'){const x=p[1]-1+S.mu,y=p[2]; return [(c*x-s*y)*S.L,(s*x+c*y)*S.L];}
+  const x=p[1]+S.mu,y=p[2]; return [(c*x-s*y)*S.L,(s*x+c*y)*S.L]; }
+function drawZVC(S,C){ const key=[W,H,V().cx,V().cy,V().sc,C,st.phase].join(',');
+  if(!zc||zc.key!==key){ const step=2,w=Math.ceil(W*DPR/step),h=Math.ceil(H*DPR/step),off=document.createElement('canvas'); off.width=w; off.height=h;
+    const oc=off.getContext('2d'),img=oc.createImageData(w,h),m=css('--forbid').match(/[\d.]+/g).map(Number);
+    for(let j=0;j<h;j++){const y=iY(j*step/DPR)/S.L; for(let i=0;i<w;i++){const x=1-S.mu+iX(i*step/DPR)/S.L; if(om2(S,x,y)<C){const q=4*(j*w+i);img.data[q]=m[0];img.data[q+1]=m[1];img.data[q+2]=m[2];img.data[q+3]=Math.round(255*m[3]);}}}
+    oc.putImageData(img,0,0); zc={key,off}; }
+  ctx.imageSmoothingEnabled=true; ctx.drawImage(zc.off,0,0,W,H); }
+function disc(x,y,rkm,minPx,col,label){const r=Math.max(minPx,rkm*V().sc);ctx.fillStyle=col;ctx.beginPath();ctx.arc(X(x),Y(y),r,0,7);ctx.fill();
+  if(label){ctx.fillStyle=css('--ink2');ctx.font='12px '+css('--body');ctx.textAlign='center';ctx.fillText(label,X(x),Y(y)+r+14);}}
+function niceStep(span){const p=Math.pow(10,Math.floor(Math.log10(span)));const m=span/p;return (m<2?1:m<5?2:5)*p;}
+function drawGridScale(){ const span=(W/V().sc)/5, g=span>0.05*AU? niceStep(span/AU)*AU : niceStep(span); ctx.strokeStyle=css('--grid'); ctx.lineWidth=1; ctx.beginPath();
+  for(let x=Math.floor(iX(0)/g)*g;x<iX(W);x+=g){ctx.moveTo(X(x),0);ctx.lineTo(X(x),H);} for(let y=Math.floor(iY(H)/g)*g;y<iY(0);y+=g){ctx.moveTo(0,Y(y));ctx.lineTo(W,Y(y));} ctx.stroke();
+  const px=g*V().sc, x0=14, y0=H-16; ctx.strokeStyle=css('--ink2'); ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x0+px,y0); ctx.moveTo(x0,y0-4); ctx.lineTo(x0,y0+4); ctx.moveTo(x0+px,y0-4); ctx.lineTo(x0+px,y0+4); ctx.stroke();
+  ctx.fillStyle=css('--ink2'); ctx.font='11px '+css('--mono'); ctx.textAlign='left'; ctx.fillText(g>=0.05*AU?`${+(g/AU).toPrecision(3)} AU`:g>=1e6?`${+(g/1e6).toPrecision(3)} million km`:`${fmt(g)} km`,x0,y0-7); }
+function xmark(x,y,label){const a=X(x),b=Y(y);ctx.strokeStyle=css('--lp');ctx.fillStyle=css('--lp');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a-4,b-4);ctx.lineTo(a+4,b+4);ctx.moveTo(a+4,b-4);ctx.lineTo(a-4,b+4);ctx.stroke();ctx.font='600 11px '+css('--body');ctx.textAlign='left';ctx.fillText(label,a+6,b-5);}
+function path(pts,tNow,col,w){ctx.strokeStyle=col;ctx.lineWidth=w||1.8;ctx.beginPath();let first=true;for(const p of pts){if(p[0]>tNow+1e-12)break;const q=world(p);if(first){ctx.moveTo(X(q[0]),Y(q[1]));first=false;}else ctx.lineTo(X(q[0]),Y(q[1]));}ctx.stroke();}
+function draw(){
+  if(!W||!V()) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H); drawGridScale();
+  const ph=st.phase, R=res[ph]; if(!R) return; const P=R.all, pc=P[Math.min(anim.idx,P.length-1)], tNow=pc[0];
+  if(ph==='cru'){
+    ctx.setLineDash([4,5]); ctx.lineWidth=1; ctx.strokeStyle=css('--earth'); ctx.beginPath(); ctx.arc(X(0),Y(0),AU*V().sc,0,7); ctx.stroke();
+    ctx.strokeStyle=css('--mars'); ctx.beginPath(); ctx.arc(X(0),Y(0),aM*AU*V().sc,0,7); ctx.stroke(); ctx.setLineDash([]);
+    path(P,tNow,css('--accent'));
+    disc(0,0,695700,7,css('--sun'),'Sun');
+    const e=[Math.cos(tNow),Math.sin(tNow)]; disc(e[0]*AU,e[1]*AU,RE,5,css('--earth'),'Earth');
+    const m=marsPos(tNow); disc(m[0]*AU,m[1]*AU,RMa,5,css('--mars'),'Mars');
+    const mc=marsPos(R.tmin); ctx.strokeStyle=css('--mars'); ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(X(mc[0]*AU),Y(mc[1]*AU),Math.max(4,577000*V().sc),0,7); ctx.stroke();
+    ctx.fillStyle=css('--ink2'); ctx.font='11px '+css('--body'); ctx.textAlign='left'; ctx.fillText(`Mars at closest approach (day ${fmt(R.tmin/SE.day,0)}), SOI circle`,X(mc[0]*AU)+8,Y(mc[1]*AU)-8);
+  } else {
+    const S=R.S, f=st.frame[ph], pl=ph==='dep'?'--earth':'--mars';
+    if(f==='rot'&&st.zvc) drawZVC(S,st.czLock?((ph==='arr'&&R.moiDone&&tNow<0)?R.C0:R.C):st.czP[ph]);
+    if(f==='inS'){ ctx.setLineDash([4,5]); ctx.lineWidth=1; ctx.strokeStyle=css(pl); ctx.beginPath(); ctx.arc(X(0),Y(0),S.L*V().sc,0,7); ctx.stroke();
+      if(ph==='dep'){ctx.strokeStyle=css('--mars'); ctx.beginPath(); ctx.arc(X(0),Y(0),aM*AU*V().sc,0,7); ctx.stroke();}
+      if(ph==='arr'){ctx.strokeStyle=css('--earth'); ctx.beginPath(); ctx.arc(X(0),Y(0),AU*V().sc,0,7); ctx.stroke();} ctx.setLineDash([]); }
+    R.segs.forEach(sg=>path(sg.pts,tNow,css(sg.col),sg.col==='--cyan'?1.3:1.8));
+    // Sun and planet
+    const sunW=world([tNow,-S.mu,0]), plW=world([tNow,1-S.mu,0]);
+    disc(sunW[0],sunW[1],695700,7,css('--sun'),'Sun'); disc(plW[0],plW[1],S.R2,4.5,css(pl),S.name);
+    if(f!=='inS'){ // Sun direction marker
+      const sx=X(sunW[0]),sy=Y(sunW[1]); if(sx<0||sx>W||sy<0||sy>H){ const ang=Math.atan2(sy-Y(plW[1]),sx-X(plW[0])); const cx=W/2+Math.cos(ang)*(W/2-40), cy=H/2+Math.sin(ang)*(H/2-40);
+        ctx.fillStyle=css('--sun'); ctx.font='600 12px '+css('--body'); ctx.textAlign='center'; ctx.fillText('to Sun',cx,cy-8); ctx.beginPath(); ctx.moveTo(cx+Math.cos(ang)*14,cy+Math.sin(ang)*14); ctx.lineTo(cx+Math.cos(ang+2.6)*9,cy+Math.sin(ang+2.6)*9); ctx.lineTo(cx+Math.cos(ang-2.6)*9,cy+Math.sin(ang-2.6)*9); ctx.fill(); } }
+    if(st.lpts){ const Lp=LPs(S), q1=world([tNow,...Lp.L1]), q2=world([tNow,...Lp.L2]), close=Math.hypot(X(q1[0])-X(q2[0]),Y(q1[1])-Y(q2[1]))<16;
+      for(const [k,p] of Object.entries(Lp)){ if(close&&k==='L2') continue; const q=world([tNow,p[0],p[1]]); xmark(q[0],q[1],close&&k==='L1'?'L1, L2':k);} }
+    R.segs.forEach(sg=>{ if(sg.burn && tNow>=0){const q=world(sg.pts[0]); ctx.strokeStyle=css('--cyan'); ctx.lineWidth=2; ctx.beginPath(); ctx.arc(X(q[0]),Y(q[1]),6,0,7); ctx.stroke();}});
+  }
+  const q0=world(P[0]); ctx.fillStyle=css('--ink'); ctx.beginPath(); ctx.arc(X(q0[0]),Y(q0[1]),3,0,7); ctx.fill();
+  const q=world(pc); ctx.fillStyle=css('--panel'); ctx.strokeStyle=css('--accent'); ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(X(q[0]),Y(q[1]),5,0,7); ctx.fill(); ctx.stroke();
+  const D=(ph==='arr'?SM:SE).day; $('tnow').textContent=(ph==='arr'&&!R.free?'t = ':'')+fmt(tNow/D,1)+' d';
+  const fl={rot:'rotating frame, planet-centered',inP:'non-rotating, planet-centered',inS:'inertial, Sun-centered'}[ph==='cru'?'inS':st.frame[ph]];
+  $('legend').textContent=fl+(ph==='arr'&&R.moiDone?' · orange: approach · teal: after MOI':'');
+}
+// ---------------- animation, pan/zoom
+$('play').onclick=()=>{const R=res[st.phase]; if(!R) return; anim.on=!anim.on; $('play').textContent=anim.on?'Pause':'Play'; if(anim.on){ if(anim.idx>=R.all.length-1) anim.idx=0; last=0; requestAnimationFrame(tick);} };
+let last=0; function tick(){ if(!anim.on) return; const P=res[st.phase].all, t0=P[0][0], t1=P[P.length-1][0]; const now=performance.now(), dt=last?(now-last)/1000:0; last=now;
+  const tt=Math.min(t1,P[anim.idx][0]+dt*(t1-t0)/10); while(anim.idx<P.length-1&&P[anim.idx][0]<tt) anim.idx++;
+  $('scrub').value=Math.round(1000*(P[anim.idx][0]-t0)/(t1-t0)); draw(); if(anim.idx>=P.length-1){anim.on=false;$('play').textContent='Play';return;} requestAnimationFrame(tick); }
+$('scrub').addEventListener('input',e=>{const R=res[st.phase]; if(!R) return; const P=R.all,t0=P[0][0],t1=P[P.length-1][0],tt=t0+(t1-t0)*e.target.value/1000; let lo=0,hi=P.length-1; while(lo<hi){const m=(lo+hi)>>1; if(P[m][0]<tt) lo=m+1; else hi=m;} anim.idx=lo; draw();});
+let drag=null; const ptrs=new Map();
+cv.addEventListener('pointerdown',e=>{ const r=cv.getBoundingClientRect();
+  if(pick && (pick!==st.phase || st.frame[st.phase]!=='rot')) cancelPick();
+  if(pick){ const S=pick==='dep'?SE:SM; st[pick].sx=Math.round(iX(e.clientX-r.left)); st[pick].sy=Math.round(iY(e.clientY-r.top)); const ph=pick; pick=null; $(ph+'-pick').textContent='Pick on plot'; $(ph+'-pick').setAttribute('aria-pressed','false'); setMode(ph,'s'); syncAll(); clearPreset(); schedule(); return; }
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]); drag={x:e.clientX,y:e.clientY,cx:V().cx,cy:V().cy,d:null}; });
+cv.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]); if(drag.d) V().sc*=d/drag.d; drag.d=d; draw(); return;}
+  if(drag){V().cx=drag.cx-(e.clientX-drag.x)/V().sc; V().cy=drag.cy+(e.clientY-drag.y)/V().sc; draw();} });
+const up=e=>{ptrs.delete(e.pointerId); if(!ptrs.size) drag=null;}; cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault(); const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top,x0=iX(px),y0=iY(py); V().sc*=Math.exp(-e.deltaY*0.0015); V().cx=x0-(px-W/2)/V().sc; V().cy=y0+(py-H/2)/V().sc; draw();},{passive:false});
+
+// ---------------- hand-offs
+$('to-cru').onclick=()=>{ const R=res.dep; if(!R||st.dep.mode!=='m') return; const v8=eqV8(R); if(v8===null) return; st.cru.v8=+v8.toFixed(4); st.cru.al=0; syncAll(); clearPreset(); dirty.cru=1; setPhase('cru'); };
+function eqV8(R){ if(R.stop==='impact'||R.rmax<=1.0005) return null; const a=(1+R.rmax)/2, v=Math.sqrt(GMC*(2-1/a)); return (v-1)*SE.V; }
+$('to-arr').onclick=()=>{ if(!res.cru) return; st.arr.v8=+res.cru.vrel.toFixed(3); st.arr.mode='m'; syncAll(); clearPreset(); dirty.arr=1; setPhase('arr'); };
+
+// ---------------- presets
+const PRE=[
+ {id:'hoh',ph:'dep',lab:'Hohmann departure',set:{dep:{mode:'m',h:300,th:298.1,dv:3586.1,days:300}},frame:'inS'},
+ {id:'2b',ph:'dep',lab:'Two-body Δv (overshoots)',set:{dep:{mode:'m',h:300,th:298.1,dv:3590.0,days:300}},frame:'inS'},
+ {id:'leak',ph:'dep',lab:'Below escape, leaks out',set:{dep:{mode:'m',h:300,th:298.1,dv:3195.0,days:365}},frame:'rot',v:'wide'},
+ {id:'l2',ph:'dep',lab:'Sun–Earth L2, 1,000 km off',set:{dep:{mode:'s',sx:1500532,sy:0,svx:0,svy:0,days:400}},frame:'rot',v:'hill'},
+ {id:'cru',ph:'cru',lab:'Hohmann cruise',set:{cru:{v8:2.9446,al:0,ph:44.34,days:300}}},
+ {id:'late',ph:'cru',lab:'Launch 10 days late',set:{cru:{v8:2.9446,al:0,ph:39.72,days:320}}},
+ {id:'fly',ph:'arr',lab:'Flyby (no MOI)',set:{arr:{mode:'m',v8:2.647,h:400,th:218.2,retro:false,bef:60,moiOn:false,moi:800,days:80}},frame:'rot',v:'wide'},
+ {id:'weak',ph:'arr',lab:'Weak capture → impact',set:{arr:{mode:'m',v8:2.647,h:400,th:218.2,retro:false,bef:60,moiOn:true,moi:720,days:60}},frame:'rot',v:'hill'},
+ {id:'ell',ph:'arr',lab:'Capture ellipse (800 m/s)',set:{arr:{mode:'m',v8:2.647,h:400,th:218.2,retro:false,bef:60,moiOn:true,moi:800,days:100}},frame:'rot',v:'near'},
+ {id:'circ',ph:'arr',lab:'Circular 400 km',set:{arr:{mode:'m',v8:2.647,h:400,th:218.2,retro:false,bef:60,moiOn:true,moi:2080,days:10}},frame:'rot',v:'near'}];
+function renderPresets(){ $('presets').innerHTML='<span class="lab">Examples</span>'+PRE.filter(p=>p.ph===st.phase).map(p=>`<button data-id="${p.id}" aria-pressed="${st.preset===p.id}">${p.lab}</button>`).join('');
+  $('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>applyPreset(b.dataset.id)); }
+function clearPreset(){st.preset=null; $('presets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));}
+function applyPreset(id){ const p=PRE.find(q=>q.id===id); for(const [k,v] of Object.entries(p.set)) Object.assign(st[k],v); st.preset=id; st.czLock=true; $('czlock').checked=true;
+  if(p.frame) st.frame[p.ph]=p.frame; syncAll(); if(st.phase!==p.ph) setPhase(p.ph,true); renderPresets(); setFrameButtons();
+  $('busy').hidden=false; setTimeout(()=>{({dep:compDep,cru:compCru,arr:compArr})[st.phase](); $('busy').hidden=true; anim.idx=res[st.phase].all.length-1; $('scrub').value=1000; fitView(p.v||defaultView()); renderReadouts(); draw();},20); }
+function setFrameButtons(){ const f=st.phase==='cru'?'inS':st.frame[st.phase]; $('frames').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.f===f); b.disabled=st.phase==='cru'&&b.dataset.f!=='inS';}); }
+function setPhase(ph,noCompute){ cancelPick(); anim.on=false; $('play').textContent='Play'; st.phase=ph;
+  ['dep','cru','arr'].forEach(k=>{$('ph-'+k).setAttribute('aria-selected',k===ph); $('c-'+k).hidden=k!==ph;});
+  $('zvcbox').hidden=ph==='cru'; $('cru-note').hidden=ph!=='cru'; setFrameButtons(); renderPresets(); renderViews();
+  const S=ph==='arr'?SM:SE; $('units').innerHTML= ph==='cru'? 'Sun-centered two-body · GM☉ only<br>Earth 1 AU · Mars 1.5237 AU' : `μ = ${S.mu.toExponential(4)} · L* = ${fmt(S.L/1e6,3)}×10⁶ km<br>T* = ${(S.T/86400).toFixed(2)} d · V* = ${S.V.toFixed(3)} km/s`;
+  if(!view[ph]) fitView(defaultView());
+  if(!noCompute){ if(!res[ph]||dirty[ph]) compute(); else { anim.idx=res[ph].all.length-1; $('scrub').value=1000; zc=null; renderReadouts(); draw(); } } }
+$('ph-dep').onclick=()=>setPhase('dep'); $('ph-cru').onclick=()=>setPhase('cru'); $('ph-arr').onclick=()=>setPhase('arr');
+new ResizeObserver(resize).observe(cv);
+syncAll();
+requestAnimationFrame(()=>{ resize(); setPhase('dep',true); applyPreset('hoh'); });
+window.__mars={SE,SM,circState,propagate,dCR,jac,helio,compDep,compCru,compArr,res,st,applyPreset,setPhase,marsPos};
+})();
+</script>
+</html>

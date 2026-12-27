@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jet Range Lab: Newark to Singapore, A350-900ULR</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --on-accent:#FFFFFF;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --tarmac:#5B6370; --paint:#FFFFFF; --sky:#F8FAFC;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark; --on-accent:#0D1219;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --tarmac:#3A424E; --paint:#D9DEE6; --sky:#0A0F15;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark; --on-accent:#0D1219;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --tarmac:#3A424E; --paint:#D9DEE6; --sky:#0A0F15;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.timebar output{font:12px var(--mono);min-width:92px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 12px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.ro.wide{grid-column:1/-1}
+.nt{text-transform:none}
+@media (max-width:600px){.canvasbox{aspect-ratio:10/11}}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right;white-space:nowrap;padding-left:8px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+ul.notice{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink)} ul.notice li{margin-bottom:5px}
+.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line)}
+.vw{background:var(--panel);min-width:0;padding:8px 10px 8px}
+.vw.full{grid-column:1/-1}
+.vw h3{font:600 14px/1.3 var(--body);margin:0 0 4px}
+.vw .cb{position:relative;background:var(--space);border-radius:6px;overflow:hidden}
+.vw .cb.r43{aspect-ratio:4/3}.vw .cb.r11{aspect-ratio:1/1}.vw .cb.r31{aspect-ratio:3/1}.vw .cb.r21{aspect-ratio:2/1}
+.keyl{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12px;color:var(--ink2);margin-top:5px}
+.keyl span{display:inline-flex;align-items:center;gap:6px}
+.keyl i{display:inline-block;width:20px;height:0;border-top:2.5px solid}
+.keyl i.d{border-top-style:dashed}.keyl i.o{width:9px;height:9px;border:0;border-radius:50%}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font:11.5px/1.4 var(--mono);color:var(--ink);white-space:nowrap;display:none;z-index:2}
+.timebar output{min-width:128px}
+@media (max-width:640px){.views{grid-template-columns:minmax(0,1fr)}.vw .cb.r31{aspect-ratio:2/1}.vw .cb.r21{aspect-ratio:4/3}.timebar output{min-width:104px}}
+.readouts{background:var(--panel);gap:0}.ro{box-shadow:0 0 0 .5px var(--line)}
+.keyl em{font-style:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Jet Range Lab: Newark to Singapore, A350-900ULR</h1>
+    <p class="sub">Range of a jet airplane at its best c<sub>l</sub><sup>1/2</sup>/c<sub>d</sub> against the great circle from Newark to Singapore. Change the cruise altitude, the fuel and the drag polar, and see why this flight has to be flown high.</p>
+  </div>
+  <div class="units">S = 442 m² · b = 64.75 m · AR = 9.49<br>ISA atmosphere · g = 9.807 m/s²</div>
+</header>
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Cases</span>
+  <button data-p="ref" aria-pressed="false">Cruise at 11 km</button>
+  <button data-p="low" aria-pressed="false">Cruise at 8 km</button>
+  <button data-p="be" aria-pressed="false">Break-even altitude, 9.8 km</button>
+  <button data-p="lf" aria-pressed="false">100 t of fuel</button>
+</div>
+<div class="main">
+  <section class="stage" aria-label="Views and results">
+    <div class="views">
+      <div class="vw "><h3>Great circle seen from above the North Pole</h3><div class="cb r43"><canvas id="map" role="img" aria-label="Polar view of the great circle between Newark and Singapore with the point where the fuel ends."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>flown</em></span><span><i class="d" style="border-color:var(--ink2)"></i><em>rest of the great circle</em></span><span><i class="" style="border-color:var(--earth)"></i><em>parallels at 0°, 30° and 60° N</em></span></div></div>
+      <div class="vw "><h3>Range versus cruise altitude</h3><div class="cb r43"><canvas id="alt" role="img" aria-label="Range versus cruise altitude with the distance required."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>range available</em></span><span><i class="d" style="border-color:var(--ink2)"></i><em>distance to Singapore</em></span></div></div>
+      <div class="vw "><h3>Fuel left along the route</h3><div class="cb r43"><canvas id="fuel" role="img" aria-label="Fuel remaining versus distance."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>fuel left</em></span><span><i class="d" style="border-color:var(--ink2)"></i><em>Singapore</em></span></div></div>
+      <div class="vw "><h3>Mach number for the best range</h3><div class="cb r43"><canvas id="mach" role="img" aria-label="Optimum Mach number versus distance flown."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>optimum Mach number</em></span><span><i class="d" style="border-color:var(--moon)"></i><em>typical cruise, M = 0.85</em></span></div></div>
+    </div>
+    <div class="timebar">
+      <button id="play">Fly</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Distance flown">
+      <output id="tnow" for="scrub" aria-live="off"></output>
+    </div>
+    <div class="readouts">
+      <div class="ro wide"><div class="k">Verdict</div><div class="v" id="r-v">&nbsp;</div><div class="n" id="r-vn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Range available R</div><div class="v" id="r-R">&nbsp;</div><div class="n" id="r-Rn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Great circle</div><div class="v" id="r-Dq">&nbsp;</div><div class="n" id="r-Dqn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Margin</div><div class="v" id="r-mg">&nbsp;</div><div class="n" id="r-mgn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Break-even altitude</div><div class="v" id="r-be">&nbsp;</div><div class="n" id="r-ben">&nbsp;</div></div>
+      <div class="ro"><div class="k">(c<sub>l</sub><sup>1/2</sup>/c<sub>d</sub>)<sub>max</sub></div><div class="v" id="r-q">&nbsp;</div><div class="n" id="r-qn">&nbsp;</div></div>
+      <div class="ro"><div class="k">(L/D)<sub>max</sub></div><div class="v" id="r-LD">&nbsp;</div><div class="n" id="r-LDn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Air density</div><div class="v" id="r-rho">&nbsp;</div><div class="n" id="r-rhon">&nbsp;</div></div>
+      <div class="ro"><div class="k">Optimum Mach number</div><div class="v" id="r-Mo">&nbsp;</div><div class="n" id="r-Mon">&nbsp;</div></div>
+      <div class="ro"><div class="k">Flight time at M 0.85</div><div class="v" id="r-t">&nbsp;</div><div class="n" id="r-tn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Now</div><div class="v" id="r-now">&nbsp;</div><div class="n" id="r-nown">&nbsp;</div></div>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Flight</h2>
+      <div class="field" data-dec="1"><label for="h">Cruise altitude (km)</label><input type="number" id="h-n" min="0" max="15" step="any" value="11" aria-label="Cruise altitude (km), value"><input type="range" id="h" min="0" max="15" step="0.1" value="11"><div class="hint">ISA, constant temperature above 11 km.</div></div>
+      <div class="field" data-dec="0"><label for="m0">Take-off mass (t)</label><input type="number" id="m0-n" min="200" max="300" step="any" value="280" aria-label="Take-off mass (t), value"><input type="range" id="m0" min="200" max="300" step="1" value="280"><div class="hint">Maximum take-off mass 280 t.</div></div>
+      <div class="field" data-dec="0"><label for="mf">Trip fuel (t)</label><input type="number" id="mf-n" min="40" max="140" step="any" value="120" aria-label="Trip fuel (t), value"><input type="range" id="mf" min="40" max="140" step="1" value="120"></div>
+
+    </div>
+    <div class="card">
+      <h2>Airplane</h2>
+      <div class="field" data-dec="4"><label for="cd0">c<sub>d,0</sub></label><input type="number" id="cd0-n" min="0.01" max="0.03" step="any" value="0.018" aria-label="cd,0, value"><input type="range" id="cd0" min="0.01" max="0.03" step="0.0005" value="0.018"></div>
+      <div class="field" data-dec="2"><label for="e">Efficiency factor e</label><input type="number" id="e-n" min="0.6" max="1" step="any" value="0.85" aria-label="Efficiency factor e, value"><input type="range" id="e" min="0.6" max="1" step="0.01" value="0.85"></div>
+      <div class="field" data-dec="2"><label for="ct">Thrust specific consumption c<sub>t</sub> (1/h)</label><input type="number" id="ct-n" min="0.4" max="0.8" step="any" value="0.51" aria-label="Thrust specific consumption ct (1/h), value"><input type="range" id="ct" min="0.4" max="0.8" step="0.01" value="0.51"></div>
+<p class="note">c<sub>d,0</sub>, e, c<sub>t</sub> and the trip fuel are estimates, as marked in the example.</p>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <ul class="notice">
+        <li>The jet range contains 1/√ρ. At 11 km the density is 30 % of the sea-level value, which almost doubles the range.</li>
+        <li>The best condition for a jet is the largest c<sub>l</sub><sup>1/2</sup>/c<sub>d</sub>, where c<sub>d,0</sub> is three times the induced drag. It is faster than the speed for the best L/D.</li>
+        <li>At take-off weight the optimum speed is already M = 1.00 and it falls to 0.76 at the end. This is why airliners fly a fixed Mach number and climb in steps as the fuel burns.</li>
+        <li>The 8 % margin has to cover the climb, wind, routing and reserves.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+<p class="foot">Model: R = (2/c<sub>t</sub>)√(2/(ρS)) (c<sub>l</sub><sup>1/2</sup>/c<sub>d</sub>)<sub>max</sub> (√W₀ − √W₁) at constant altitude and constant c<sub>l</sub>, (c<sub>l</sub><sup>1/2</sup>/c<sub>d</sub>)<sub>max</sub> = (3/(4c<sub>d,0</sub>))(c<sub>d,0</sub>π e AR/3)<sup>1/4</sup>, no compressibility drag, wind, climb or reserve. The high Mach numbers are therefore a property of the model and not a flight condition. Companion to the AESP 420 range examples.</p>
+</div>
+<script>
+(()=>{
+"use strict";
+const PRESETS={"ref": {"h": 11, "m0": 280, "mf": 120, "cd0": 0.018, "e": 0.85, "ct": 0.51}, "low": {"h": 8, "m0": 280, "mf": 120, "cd0": 0.018, "e": 0.85, "ct": 0.51}, "be": {"h": 9.8, "m0": 280, "mf": 120, "cd0": 0.018, "e": 0.85, "ct": 0.51}, "lf": {"h": 11, "m0": 260, "mf": 100, "cd0": 0.018, "e": 0.85, "ct": 0.51}};
+const OPT={"play": "Fly", "dur": 12, "tau0": 1};
+// ---------------- shared helpers (controls, time bar, plots)
+const $=id=>document.getElementById(id);
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','\u2212');
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const put=(id,v,n)=>{$('r-'+id).innerHTML=v; if(n!==undefined) $('r-'+id+'n').innerHTML=n;};
+const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+const lin=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+const st={}, FLD={}; let M=null, tau=1, playing=false, lastTs=0;
+document.querySelectorAll('.field').forEach(f=>{ const n=f.querySelector('input[type=number]'), r=f.querySelector('input[type=range]'), id=r.id, dec=+f.dataset.dec;
+  const set=v=>{v=+v; if(!isFinite(v)) v=st[id]; v=Math.min(+n.max,Math.max(+n.min,v)); if(id==='Az') v=+r.step*Math.round(v/+r.step); st[id]=v; r.value=v; n.value=v.toFixed(dec);};
+  FLD[id]=set; set(n.value);
+  r.addEventListener('input',()=>{set(r.value); noPreset(); update();});
+  n.addEventListener('change',()=>{ if(n.value.trim()!=='') set(n.value); else set(st[id]); noPreset(); update();}); });
+const PB=document.querySelectorAll('.presets button');
+function noPreset(){PB.forEach(b=>b.setAttribute('aria-pressed','false'));}
+PB.forEach(b=>b.addEventListener('click',()=>{ stop(); const p=PRESETS[b.dataset.p]; Object.keys(p).forEach(k=>FLD[k](p[k])); update(); PB.forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); }));
+function update(){ M=solve(st); if(OPT.sweep){const w=OPT.sweep; tau=Math.min(1,Math.max(0,(st[w.f]-w.a)/(w.b-w.a)));} show(M); frame(); }
+function frame(){ if(!M) return; $('scrub').value=Math.round(1000*tau); $('tnow').textContent=tlabel(M,tau); draw(M,tau); }
+function setTau(t){ tau=t; if(OPT.sweep){const w=OPT.sweep; FLD[w.f](w.a+(w.b-w.a)*t); noPreset(); update();} else frame(); }
+function stop(){playing=false; $('play').textContent=OPT.play;}
+$('play').addEventListener('click',()=>{ if(playing){stop();return;} if(tau>=0.999) setTau(0); playing=true; lastTs=0; $('play').textContent='Pause'; requestAnimationFrame(tick); });
+function tick(ts){ if(!playing) return; const dt=lastTs?Math.min(0.1,(ts-lastTs)/1000):0; lastTs=ts; const t=Math.min(1,tau+dt/OPT.dur); setTau(t); if(t>=1){stop();return;} requestAnimationFrame(tick); }
+$('scrub').addEventListener('input',e=>{stop(); setTau(e.target.value/1000);});
+// ---------------- canvases
+const CV={};
+document.querySelectorAll('.cb canvas').forEach(c=>{ CV[c.id]={c,g:c.getContext('2d'),W:0,H:0}; const t=document.createElement('div'); t.className='tip'; c.parentNode.appendChild(t); CV[c.id].tip=t;
+  c.addEventListener('pointermove',e=>hover(c.id,e)); c.addEventListener('pointerleave',()=>{t.style.display='none'; if(CV[c.id].hv){CV[c.id].hv=null; frame();}}); });
+function size(){ const d=window.devicePixelRatio||1; for(const k in CV){const q=CV[k], r=q.c.getBoundingClientRect(); q.W=r.width; q.H=r.height; q.c.width=Math.round(r.width*d); q.c.height=Math.round(r.height*d); q.d=d;} frame(); }
+function begin(id){ const q=CV[id], g=q.g; g.setTransform(q.d,0,0,q.d,0,0); g.clearRect(0,0,q.W,q.H); g.font=`${q.W<420?11:12}px ${css('--body')}`; g.lineJoin='round'; g.textAlign='left'; return q; }
+const nice=(range,n)=>{const raw=range/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p; return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;};
+const sup=e=>'10'+String(e).split('').map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻').join('');
+const tick10=(v,s)=>{const d=Math.max(0,-Math.floor(Math.log10(s)+1e-9)); return fmt(Math.abs(v)<1e-12?0:v,d);};
+function tools(q,X,Y){ const g=q.g; const T={q,g,X,Y,W:q.W,H:q.H,
+  line(p,c,w=2,dash=[]){g.strokeStyle=css(c);g.lineWidth=w;g.setLineDash(dash);g.beginPath();let on=false;for(const a of p){if(!a||!isFinite(a[1])){on=false;continue;}const x=X(a[0]),y=Y(a[1]);on?g.lineTo(x,y):g.moveTo(x,y);on=true;}g.stroke();g.setLineDash([]);},
+  poly(p,c,al=1){g.globalAlpha=al;g.fillStyle=css(c);g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(a[0]),Y(a[1])):g.moveTo(X(a[0]),Y(a[1])));g.closePath();g.fill();g.globalAlpha=1;},
+  dot(x,y,c,r=4.5){g.fillStyle=css(c);g.beginPath();g.arc(X(x),Y(y),r,0,7);g.fill();g.strokeStyle=css('--space');g.lineWidth=1.5;g.stroke();},
+  disc(x,y,R,c,al=1){g.globalAlpha=al;g.fillStyle=css(c);g.beginPath();g.arc(X(x),Y(y),Math.max(2,Math.abs(X(R)-X(0))),0,7);g.fill();g.globalAlpha=1;},
+  text(s,x,y,o={}){let px=X(x)+(o.dx||0),py=Y(y)+(o.dy||0);T.ptext(s,px,py,o);},
+  ptext(s,px,py,o={}){g.textAlign='left';const w=g.measureText(s).width;let l=o.al==='right'?px-w:o.al==='center'?px-w/2:px;l=Math.max(3,Math.min(q.W-w-3,l));py=Math.max(12,Math.min(q.H-4,py));g.lineWidth=4;g.strokeStyle=css('--space');g.strokeText(s,l,py);g.fillStyle=css(o.c||'--ink2');g.fillText(s,l,py);},
+  arrow(x0,y0,dx,dy,c,w=2){const a=X(x0),b=Y(y0),n=Math.hypot(dx,dy);if(n<2)return;g.strokeStyle=g.fillStyle=css(c);g.lineWidth=w;const e=a+dx,f=b+dy,u=dx/n,v=dy/n;g.beginPath();g.moveTo(a,b);g.lineTo(e-u*6,f-v*6);g.stroke();g.beginPath();g.moveTo(e,f);g.lineTo(e-u*9-v*4,f-v*9+u*4);g.lineTo(e-u*9+v*4,f-v*9-u*4);g.closePath();g.fill();}};
+  return T; }
+// equal-scale drawing that contains the box [x0,x1] x [y0,y1]
+function scene(id,x0,x1,y0,y1,pad=16){ const q=begin(id), k=Math.min((q.W-2*pad)/(x1-x0),(q.H-2*pad)/(y1-y0)), cx=(x0+x1)/2, cy=(y0+y1)/2;
+  const T=tools(q,x=>q.W/2+(x-cx)*k,y=>q.H/2-(y-cy)*k); T.k=k; return T; }
+// x-y plot. o={x:[a,b],y:[a,b],xl,yl,curves:[{n,p,c,w,dash,u,d}],bands:[[x0,x1,color]],logx,logy}
+function plot(id,o){ const q=begin(id), g=q.g, sm=q.W<420, L=sm?48:56, R=14, Tt=26, B=38, x0=o.x[0],x1=o.x[1],y0=o.y[0],y1=o.y[1];
+  const lx=o.logx?Math.log10:v=>v, ly=o.logy?v=>Math.log10(Math.max(v,1e-30)):v=>v;
+  const X=v=>L+(lx(v)-lx(x0))/(lx(x1)-lx(x0))*(q.W-L-R), Y=v=>q.H-B-(ly(v)-ly(y0))/(ly(y1)-ly(y0))*(q.H-B-Tt), T=tools(q,X,Y);
+  (o.bands||[]).forEach(b=>{g.globalAlpha=b[3]||0.12;g.fillStyle=css(b[2]);g.fillRect(X(b[0]),Tt,X(b[1])-X(b[0]),q.H-B-Tt);g.globalAlpha=1;});
+  const ticks=(a,b,log,n)=>{ if(log){const r=[];for(let e=Math.ceil(Math.log10(a)-1e-9);e<=Math.log10(b)+1e-9;e++) r.push(Math.pow(10,e)); return [r,1];} const s=nice(b-a,n),r=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+s*1e-9;v+=s) r.push(v); return [r,s]; };
+  g.lineWidth=1; g.fillStyle=css('--ink2');
+  const [tx,sx]=ticks(x0,x1,o.logx,x1>=5000?(sm?3:4):sm?4:6), [ty,sy]=ticks(y0,y1,o.logy,5);
+  g.strokeStyle=css('--grid'); g.beginPath();
+  g.textAlign='center'; tx.forEach(v=>{g.moveTo(X(v),Tt);g.lineTo(X(v),q.H-B);{const s=o.logx?sup(Math.round(Math.log10(v))):tick10(v,sx);g.fillText(s,Math.min(X(v),q.W-3-g.measureText(s).width/2),q.H-B+14);}});
+  g.textAlign='right'; ty.forEach(v=>{g.moveTo(L,Y(v));g.lineTo(q.W-R,Y(v));g.fillText(o.logy?sup(Math.round(Math.log10(v))):tick10(v,sy),L-5,Y(v)+4);}); g.stroke();
+  g.strokeStyle=css('--ink2'); g.beginPath(); g.moveTo(L,Tt); g.lineTo(L,q.H-B); g.lineTo(q.W-R,q.H-B); g.stroke();
+  g.textAlign='center'; g.fillText(o.xl,(L+q.W-R)/2,q.H-6); g.textAlign='left'; g.fillText(o.yl,4,13);
+  g.save(); g.beginPath(); g.rect(L,Tt-3,q.W-L-R+3,q.H-B-Tt+4); g.clip(); o.curves.forEach(c=>T.line(c.p,c.c,c.w||2.2,c.dash||[])); g.restore();
+  T.vline=(v,c,s,o2={})=>{T.line([[v,y0],[v,y1]],c,1.3,[4,3]); if(s) T.ptext(s,X(v)+(o2.al==='right'?-4:4),Tt+(o2.dy||12),o2);};
+  T.hline=(v,c,s,o2={})=>{T.line([[x0,v],[x1,v]],c,1.3,[4,3]); if(s) T.ptext(s,o2.al==='right'?q.W-R-2:L+5,Y(v)+(o2.dy||-5),o2);};
+  q.pl={o,X,x0,x1,L,R}; q.after=()=>{ if(q.hv!=null){g.strokeStyle=css('--ink2');g.lineWidth=1;g.beginPath();g.moveTo(X(q.hv),Tt);g.lineTo(X(q.hv),q.H-B);g.stroke();} };
+  q.after(); return T; }
+function interp(p,x){ for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i]; if(!a||!b||!isFinite(a[1])||!isFinite(b[1])) continue; if((x-a[0])*(x-b[0])<=0&&a[0]!==b[0]) return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);} return null; }
+function hover(id,e){ const q=CV[id]; if(!q.pl) return; const r=q.c.getBoundingClientRect(), px=e.clientX-r.left, P=q.pl, o=P.o; let f=(px-P.L)/(q.W-P.L-P.R); if(f<0||f>1){q.tip.style.display='none';return;}
+  const x=o.logx?Math.pow(10,Math.log10(P.x0)+f*(Math.log10(P.x1)-Math.log10(P.x0))):P.x0+f*(P.x1-P.x0); q.hv=x; frame();
+  const rows=o.curves.filter(c=>c.n).map(c=>{const v=interp(c.p,x); return v===null?null:`${c.n} ${fmt(v,c.d??2)}`;}).filter(Boolean);
+  if(!rows.length){q.tip.style.display='none';return;}
+  q.tip.innerHTML=`${o.xl} ${fmt(x,o.xd??2)}<br>`+rows.join('<br>'); q.tip.style.display='block'; const w=q.tip.offsetWidth; q.tip.style.left=Math.max(2,Math.min(q.W-w-2,px+10))+'px'; q.tip.style.top='22px'; }
+function start(){ PB[0]&&Object.keys(PRESETS[PB[0].dataset.p]).forEach(k=>FLD[k](PRESETS[PB[0].dataset.p][k])); if(OPT.tau0!=null) tau=OPT.tau0; update(); PB[0]&&PB[0].setAttribute('aria-pressed','true'); new ResizeObserver(size).observe(document.querySelector('.views')); matchMedia('(prefers-color-scheme: dark)').addEventListener('change',frame); size(); }
+
+// ---------------- model and drawing for this example
+const D=180/Math.PI, RKM=6371.0088, SM=1.609344;
+const gc=(a,b)=>{const [p,l,q,m]=[a[0],a[1],b[0],b[1]].map(x=>x/D); return 2*Math.asin(Math.sqrt(Math.sin((q-p)/2)**2+Math.cos(p)*Math.cos(q)*Math.sin((m-l)/2)**2))*RKM;};
+const unit=([p,l])=>[Math.cos(p/D)*Math.cos(l/D),Math.cos(p/D)*Math.sin(l/D),Math.sin(p/D)], ll=u=>[Math.asin(u[2])*D,Math.atan2(u[1],u[0])*D];
+const slerp=(a,b,f)=>{const u=unit(a),v=unit(b),w=Math.acos(Math.min(1,u[0]*v[0]+u[1]*v[1]+u[2]*v[2])),s=Math.sin(w); return ll(u.map((x,i)=>(Math.sin((1-f)*w)*x+Math.sin(f*w)*v[i])/s));};
+
+const S=442, AR=64.75**2/442, G=9.807, EWR=[40.6925,-74.1687], SIN=[1.3644,103.9915], DQ=gc(EWR,SIN);
+function isa(h){ const z=h*1000; if(z<=11000){const T=288.15-0.0065*z; return {T,rho:1.225*Math.pow(T/288.15,4.2559)};} const r=isa(11); return {T:216.65,rho:r.rho*Math.exp(-9.80665*(z-11000)/(287.05*216.65))}; }
+function solve(p){ const mf=Math.min(p.mf,p.m0-60), W0=p.m0*1e3*G, W1=(p.m0-mf)*1e3*G, k=1/(Math.PI*p.e*AR), q=3/(4*p.cd0)*Math.pow(p.cd0*Math.PI*p.e*AR/3,0.25), ct=p.ct/3600, cl=Math.sqrt(p.cd0/(3*k));
+  const K=h=>2/ct*Math.sqrt(2/(isa(h).rho*S))*q/1000, Rh=h=>K(h)*(Math.sqrt(W0)-Math.sqrt(W1)), R=Rh(p.h), A=isa(p.h), Kn=K(p.h), W=x=>(Math.sqrt(W0)-x/Kn)**2, Mo=W=>Math.sqrt(2*W/(A.rho*S*cl))/Math.sqrt(1.4*287*A.T);
+  let be=null; if(Rh(0)>=DQ) be=0; else if(Rh(15)>=DQ){let a=0,b=15; for(let i=0;i<50;i++){const c=(a+b)/2; Rh(c)<DQ?a=c:b=c;} be=b;}
+  return {mf,W0,W1,k,q,cl,R,Rh,A,W,Mo,be,DQ,mg:R-DQ,LD:1/(2*Math.sqrt(k*p.cd0)),t:DQ*1000/(0.85*Math.sqrt(1.4*287*A.T))/3600,end:Math.min(R,DQ)}; }
+const mi=x=>fmt(x/SM,0)+' mi';
+function tlabel(m,f){return fmt(f*m.end,0)+' km flown';}
+function show(m){ put('v',m.mg<0?pill('bad',`Runs out of fuel ${fmt(-m.mg,0)} km short of Singapore`):m.mg<0.05*DQ?pill('warn',`Reaches Singapore with only ${fmt(m.mg,0)} km to spare`):pill('good',`Reaches Singapore with ${fmt(m.mg,0)} km to spare`),'ideal cruise, without climb, wind and reserves');
+  put('R',fmt(m.R,0)+' km',mi(m.R)); put('Dq',fmt(DQ,0)+' km',mi(DQ)); put('mg',fmt(100*m.mg/DQ,0)+' %',fmt(m.mg,0)+' km, in % of the distance'); put('be',m.be===null?'above 15 km':m.be===0?'any':fmt(m.be,1)+' km','lowest altitude that reaches it'); put('q',fmt(m.q,1),`c<sub>l</sub> = ${fmt(m.cl,3)}`); put('LD',fmt(m.LD,1),''); put('rho',m.A.rho.toFixed(4)+' kg/m³',fmt(100*m.A.rho/1.225,0)+' % of sea level'); put('Mo',`${fmt(m.Mo(m.W0),2)} to ${fmt(m.Mo(m.W1),2)}`,'start to empty trip fuel'); put('t',fmt(m.t,1)+' h','for the great circle'); }
+function draw(m,f){ const x=f*m.end, W=m.W(x), fl=(W-m.W1)/G/1000; put('now',fmt(Math.max(0,fl),1)+' t left',`${fmt(x,0)} km flown, optimum M = ${fmt(m.Mo(W),2)}`);
+  const Rr=95, Q=scene('map',-Rr,Rr,-Rr,Rr,12), P=([la,lo])=>[(90-la)*Math.sin(lo/D),-(90-la)*Math.cos(lo/D)], cir=r=>lin(0,360,180).map(d=>[r*Math.cos(d/D),r*Math.sin(d/D)]);
+  Q.disc(0,0,90,'--earth',0.08); [30,60,90].forEach(r=>Q.line(cir(r),'--earth',r===90?1.5:0.8)); Q.dot(0,0,'--ink2',3); Q.text('North Pole',0,0,{al:'center',dy:16}); Q.text('60° N',0,-30,{al:'center',dy:-4}); Q.text('30° N',0,-60,{al:'center',dy:-4}); Q.text('equator',0,-90,{al:'center',dy:-4});
+  Q.line(lin(0,1,120).map(s=>P(slerp(EWR,SIN,s))),'--ink2',1.6,[6,5]); if(x>1) Q.line(lin(0,x/DQ,120).map(s=>P(slerp(EWR,SIN,s))),'--accent',3);
+  const a=P(EWR),b=P(SIN); Q.dot(a[0],a[1],'--ink',5); Q.dot(b[0],b[1],m.mg>=0?'--good':'--bad',5); Q.text('Newark',a[0],a[1],{al:'right',dx:-8,dy:4,c:'--ink'}); Q.text('Singapore',b[0],b[1],{dx:8,dy:16,c:'--ink'});
+  if(m.mg<0){const c=P(slerp(EWR,SIN,m.R/DQ)); Q.dot(c[0],c[1],'--bad',5); Q.text('fuel out',c[0],c[1],{al:'center',dy:-12,c:'--bad'});} const n=P(slerp(EWR,SIN,Math.min(1,x/DQ))); Q.dot(n[0],n[1],'--accent',6);
+  const hs=lin(0,15,120), A=plot('alt',{x:[0,15],y:[0,Math.max(20000,m.Rh(15)*1.05)],xl:'cruise altitude (km)',yl:'range (km)',xd:1,curves:[{n:'range (km)',p:hs.map(h=>[h,m.Rh(h)]),c:'--accent',d:0}]}); A.hline(DQ,'--ink2',`Newark to Singapore ${fmt(DQ,0)} km`); A.dot(st.h,m.R,'--accent',6); A.text(fmt(m.R,0)+' km',st.h,m.R,m.R>DQ?{dy:-10,al:'right',dx:-8,c:'--ink'}:{dy:18,dx:8,c:'--ink'});
+  const mx=Math.max(m.R,DQ)*1.05, F=plot('fuel',{x:[0,mx],y:[0,m.mf*1.12],xl:'distance flown (km)',yl:'fuel left (t)',xd:0,curves:[{n:'fuel (t)',p:lin(0,m.R,120).map(v=>[v,(m.W(v)-m.W1)/G/1000]),c:'--accent',d:1}]}); F.vline(DQ,'--ink2','Singapore',{al:'right'}); F.dot(x,Math.max(0,fl),'--accent');
+  const C=plot('mach',{x:[0,mx],y:[0.4,Math.max(1.1,m.Mo(m.W0)*1.08)],xl:'distance flown (km)',yl:'Mach number',xd:0,curves:[{n:'optimum M',p:lin(0,m.R,120).map(v=>[v,m.Mo(m.W(v))]),c:'--accent',d:3},{p:[[0,.85],[mx,.85]],c:'--moon',dash:[6,4],w:1.7}]}); C.dot(x,m.Mo(W),'--accent'); }
+
+start();
+window.__lab={solve,st,get M(){return M;}};
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voyager 1 Departure Lab</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --on-accent:#FFFFFF;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E;
+  --tarmac:#5B6370; --paint:#FFFFFF; --sky:#F8FAFC;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark; --on-accent:#0D1219;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+    --tarmac:#3A424E; --paint:#D9DEE6; --sky:#0A0F15;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark; --on-accent:#0D1219;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63;
+  --tarmac:#3A424E; --paint:#D9DEE6; --sky:#0A0F15;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.timebar output{font:12px var(--mono);min-width:92px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 12px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.ro.wide{grid-column:1/-1}
+.nt{text-transform:none}
+@media (max-width:600px){.canvasbox{aspect-ratio:10/11}}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right;white-space:nowrap;padding-left:8px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+ul.notice{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink)} ul.notice li{margin-bottom:5px}
+.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line)}
+.vw{background:var(--panel);min-width:0;padding:8px 10px 8px}
+.vw.full{grid-column:1/-1}
+.vw h3{font:600 14px/1.3 var(--body);margin:0 0 4px}
+.vw .cb{position:relative;background:var(--space);border-radius:6px;overflow:hidden}
+.vw .cb.r43{aspect-ratio:4/3}.vw .cb.r11{aspect-ratio:1/1}.vw .cb.r31{aspect-ratio:3/1}.vw .cb.r21{aspect-ratio:2/1}
+.keyl{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:12px;color:var(--ink2);margin-top:5px}
+.keyl span{display:inline-flex;align-items:center;gap:6px}
+.keyl i{display:inline-block;width:20px;height:0;border-top:2.5px solid}
+.keyl i.d{border-top-style:dashed}.keyl i.o{width:9px;height:9px;border:0;border-radius:50%}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font:11.5px/1.4 var(--mono);color:var(--ink);white-space:nowrap;display:none;z-index:2}
+.timebar output{min-width:128px}
+@media (max-width:640px){.views{grid-template-columns:minmax(0,1fr)}.vw .cb.r31{aspect-ratio:2/1}.vw .cb.r21{aspect-ratio:4/3}.timebar output{min-width:104px}}
+.readouts{background:var(--panel);gap:0}.ro{box-shadow:0 0 0 .5px var(--line)}
+.keyl em{font-style:normal}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Voyager 1 Departure Lab</h1>
+    <p class="sub">From the launch energy C<sub>3</sub> to Jupiter and out of the solar system. The launch alone leaves Voyager 1 bound to the Sun. The flyby of Jupiter turns the relative velocity and puts it above the solar escape speed.</p>
+  </div>
+  <div class="units">μ<sub>E</sub> = 398,600 · μ<sub>J</sub> = 1.267 × 10⁸ km³/s²<br>μ<sub>S</sub> = 1.32712 × 10¹¹ km³/s²<br>Jupiter orbit 778.6 × 10⁶ km</div>
+</header>
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Cases</span>
+  <button data-p="v1" aria-pressed="false">Voyager 1</button>
+  <button data-p="hoh" aria-pressed="false">Slowest path to Jupiter</button>
+  <button data-p="mars" aria-pressed="false">Mars-class launch, C₃ = 10</button>
+  <button data-p="far" aria-pressed="false">Voyager 1 with a distant flyby</button>
+</div>
+<div class="main">
+  <section class="stage" aria-label="Views and results">
+    <div class="views">
+      <div class="vw "><h3>Earth-centered departure hyperbola</h3><div class="cb r43"><canvas id="geo" role="img" aria-label="Departure hyperbola from the parking orbit with the asymptote and the aiming radius."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>hyperbola</em></span><span><i class="" style="border-color:var(--moon)"></i><em>parking orbit</em></span><span><i class="d" style="border-color:var(--ink2)"></i><em>asymptote</em></span></div></div>
+      <div class="vw "><h3>Sun-centered path</h3><div class="cb r43"><canvas id="hel" role="img" aria-label="Heliocentric path from the Earth to Jupiter and beyond."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>before Jupiter</em></span><span><i class="" style="border-color:var(--good)"></i><em>after Jupiter</em></span><span><i class="" style="border-color:var(--earth)"></i><em>Earth orbit</em></span><span><i class="" style="border-color:var(--lp)"></i><em>Jupiter orbit</em></span></div></div>
+      <div class="vw "><h3>Speed relative to the Sun</h3><div class="cb r43"><canvas id="spd" role="img" aria-label="Heliocentric speed versus distance from the Sun with the jump at Jupiter and the solar escape speed."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--accent)"></i><em>before Jupiter</em></span><span><i class="" style="border-color:var(--good)"></i><em>after Jupiter</em></span><span><i class="d" style="border-color:var(--moon)"></i><em>solar escape speed</em></span></div></div>
+      <div class="vw "><h3>Velocity vectors at Jupiter</h3><div class="cb r43"><canvas id="tri" role="img" aria-label="Velocity triangle at Jupiter before and after the flyby."></canvas></div><div class="keyl"><span><i class="" style="border-color:var(--lp)"></i><em>Jupiter</em></span><span><i class="" style="border-color:var(--moon)"></i><em>relative to Jupiter</em></span><span><i class="" style="border-color:var(--accent)"></i><em>before</em></span><span><i class="" style="border-color:var(--good)"></i><em>after</em></span></div></div>
+    </div>
+    <div class="timebar">
+      <button id="play">Play</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time since the departure burn">
+      <output id="tnow" for="scrub" aria-live="off"></output>
+    </div>
+    <div class="readouts">
+      <div class="ro wide"><div class="k">Verdict</div><div class="v" id="r-v">&nbsp;</div><div class="n" id="r-vn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Excess speed v<sub>∞</sub></div><div class="v" id="r-vi">&nbsp;</div><div class="n" id="r-vin">&nbsp;</div></div>
+      <div class="ro"><div class="k">Departure Δv</div><div class="v" id="r-dv">&nbsp;</div><div class="n" id="r-dvn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Eccentricity e</div><div class="v" id="r-e">&nbsp;</div><div class="n" id="r-en">&nbsp;</div></div>
+      <div class="ro"><div class="k">θ<sub>∞</sub>, Δ and δ</div><div class="v" id="r-ti">&nbsp;</div><div class="n" id="r-tin">&nbsp;</div></div>
+      <div class="ro"><div class="k">Time to 925,000 km</div><div class="v" id="r-ts">&nbsp;</div><div class="n" id="r-tsn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Speed around the Sun at R₁</div><div class="v" id="r-vs">&nbsp;</div><div class="n" id="r-vsn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Aphelion without Jupiter</div><div class="v" id="r-ra">&nbsp;</div><div class="n" id="r-ran">&nbsp;</div></div>
+      <div class="ro"><div class="k">Earth to Jupiter</div><div class="v" id="r-tj">&nbsp;</div><div class="n" id="r-tjn">&nbsp;</div></div>
+      <div class="ro"><div class="k">v<sub>∞</sub> at Jupiter</div><div class="v" id="r-vj">&nbsp;</div><div class="n" id="r-vjn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Flyby e and turn angle</div><div class="v" id="r-ej">&nbsp;</div><div class="n" id="r-ejn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Speed around the Sun at Jupiter</div><div class="v" id="r-gain">&nbsp;</div><div class="n" id="r-gainn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Energy after the flyby</div><div class="v" id="r-e2">&nbsp;</div><div class="n" id="r-e2n">&nbsp;</div></div>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Launch and flyby</h2>
+      <div class="field" data-dec="1"><label for="C3">C<sub>3</sub> = v<sub>∞</sub>² (km²/s²)</label><input type="number" id="C3-n" min="1" max="150" step="any" value="105.5" aria-label="C3 = v∞² (km²/s²), value"><input type="range" id="C3" min="1" max="150" step="0.1" value="105.5"><div class="hint">Reaching Jupiter needs about 77.4 or more.</div></div>
+      <div class="field" data-dec="0"><label for="hp">Parking orbit altitude (km)</label><input type="number" id="hp-n" min="150" max="2000" step="any" value="200" aria-label="Parking orbit altitude (km), value"><input type="range" id="hp" min="150" max="2000" step="10" value="200"></div>
+      <div class="field" data-dec="2"><label for="rj">Closest approach to the center of Jupiter (10³ km)</label><input type="number" id="rj-n" min="72" max="4000" step="any" value="348.89" aria-label="Closest approach to the center of Jupiter (10³ km), value"><input type="range" id="rj" min="72" max="4000" step="0.01" value="348.89"><div class="hint">Radius of Jupiter is about 71.5 thousand km.</div></div>
+<table class="ctable" aria-label="Deck numbers for Voyager 1"><tr><td>v∞</td><td>10.271 km/s</td></tr><tr><td>Δv</td><td>7.272 km/s</td></tr><tr><td>e</td><td>2.7410</td></tr><tr><td>speed around the Sun at R₁</td><td>40.056 km/s</td></tr><tr><td>Earth to Jupiter</td><td>526 d (flown 546 d)</td></tr><tr><td>speed at Jupiter</td><td>13.1 to 24.3 km/s</td></tr></table><p class="note">These values are for the first case. They do not change with the sliders.</p>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <ul class="notice">
+        <li>At the Earth’s distance the speed around the Sun is 40.06 km/s, just below the solar escape speed of 42.12 km/s. Without Jupiter the path would turn back at 9.45 AU.</li>
+        <li>The flyby does not change the speed relative to Jupiter. It only turns that vector, and adding Jupiter’s own velocity back gives a higher speed around the Sun.</li>
+        <li>Move the closest approach outward. The turn angle shrinks, and at some distance the spacecraft stays bound to the Sun.</li>
+        <li>A Mars-class launch energy does not come close to Jupiter. The needed C<sub>3</sub> is almost eight times higher.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+<p class="foot">Model: patched conics, circular coplanar planetary orbits, departure along the Earth’s velocity, instantaneous flyby on the side that raises the energy. The real path was not coplanar and Jupiter’s orbit is not circular, so the transfer time is 526 d instead of the flown 546 d. Departure relations as in the Mars example. At Jupiter sin(δ/2) = 1/e with e = 1 + r<sub>p</sub>v<sub>∞</sub>²/μ<sub>J</sub>. The time bar gives 25 % to the departure, 35 % to the path to Jupiter and 40 % to the path after it. One impulsive burn from the parking orbit is a simplification, the real launch vehicle used more than one burn. Companion to the AESP 420 example on the Voyager 1 departure.</p>
+</div>
+<script>
+(()=>{
+"use strict";
+const PRESETS={"v1": {"C3": 105.5, "hp": 200, "rj": 348.89}, "hoh": {"C3": 77.4, "hp": 200, "rj": 348.89}, "mars": {"C3": 10, "hp": 200, "rj": 348.89}, "far": {"C3": 105.5, "hp": 200, "rj": 3000}};
+const OPT={"play": "Play", "dur": 18, "tau0": 0.12};
+// ---------------- shared helpers (controls, time bar, plots)
+const $=id=>document.getElementById(id);
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','\u2212');
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const put=(id,v,n)=>{$('r-'+id).innerHTML=v; if(n!==undefined) $('r-'+id+'n').innerHTML=n;};
+const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+const lin=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+const st={}, FLD={}; let M=null, tau=1, playing=false, lastTs=0;
+document.querySelectorAll('.field').forEach(f=>{ const n=f.querySelector('input[type=number]'), r=f.querySelector('input[type=range]'), id=r.id, dec=+f.dataset.dec;
+  const set=v=>{v=+v; if(!isFinite(v)) v=st[id]; v=Math.min(+n.max,Math.max(+n.min,v)); if(id==='Az') v=+r.step*Math.round(v/+r.step); st[id]=v; r.value=v; n.value=v.toFixed(dec);};
+  FLD[id]=set; set(n.value);
+  r.addEventListener('input',()=>{set(r.value); noPreset(); update();});
+  n.addEventListener('change',()=>{ if(n.value.trim()!=='') set(n.value); else set(st[id]); noPreset(); update();}); });
+const PB=document.querySelectorAll('.presets button');
+function noPreset(){PB.forEach(b=>b.setAttribute('aria-pressed','false'));}
+PB.forEach(b=>b.addEventListener('click',()=>{ stop(); const p=PRESETS[b.dataset.p]; Object.keys(p).forEach(k=>FLD[k](p[k])); update(); PB.forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); }));
+function update(){ M=solve(st); if(OPT.sweep){const w=OPT.sweep; tau=Math.min(1,Math.max(0,(st[w.f]-w.a)/(w.b-w.a)));} show(M); frame(); }
+function frame(){ if(!M) return; $('scrub').value=Math.round(1000*tau); $('tnow').textContent=tlabel(M,tau); draw(M,tau); }
+function setTau(t){ tau=t; if(OPT.sweep){const w=OPT.sweep; FLD[w.f](w.a+(w.b-w.a)*t); noPreset(); update();} else frame(); }
+function stop(){playing=false; $('play').textContent=OPT.play;}
+$('play').addEventListener('click',()=>{ if(playing){stop();return;} if(tau>=0.999) setTau(0); playing=true; lastTs=0; $('play').textContent='Pause'; requestAnimationFrame(tick); });
+function tick(ts){ if(!playing) return; const dt=lastTs?Math.min(0.1,(ts-lastTs)/1000):0; lastTs=ts; const t=Math.min(1,tau+dt/OPT.dur); setTau(t); if(t>=1){stop();return;} requestAnimationFrame(tick); }
+$('scrub').addEventListener('input',e=>{stop(); setTau(e.target.value/1000);});
+// ---------------- canvases
+const CV={};
+document.querySelectorAll('.cb canvas').forEach(c=>{ CV[c.id]={c,g:c.getContext('2d'),W:0,H:0}; const t=document.createElement('div'); t.className='tip'; c.parentNode.appendChild(t); CV[c.id].tip=t;
+  c.addEventListener('pointermove',e=>hover(c.id,e)); c.addEventListener('pointerleave',()=>{t.style.display='none'; if(CV[c.id].hv){CV[c.id].hv=null; frame();}}); });
+function size(){ const d=window.devicePixelRatio||1; for(const k in CV){const q=CV[k], r=q.c.getBoundingClientRect(); q.W=r.width; q.H=r.height; q.c.width=Math.round(r.width*d); q.c.height=Math.round(r.height*d); q.d=d;} frame(); }
+function begin(id){ const q=CV[id], g=q.g; g.setTransform(q.d,0,0,q.d,0,0); g.clearRect(0,0,q.W,q.H); g.font=`${q.W<420?11:12}px ${css('--body')}`; g.lineJoin='round'; g.textAlign='left'; return q; }
+const nice=(range,n)=>{const raw=range/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p; return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;};
+const sup=e=>'10'+String(e).split('').map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻').join('');
+const tick10=(v,s)=>{const d=Math.max(0,-Math.floor(Math.log10(s)+1e-9)); return fmt(Math.abs(v)<1e-12?0:v,d);};
+function tools(q,X,Y){ const g=q.g; const T={q,g,X,Y,W:q.W,H:q.H,
+  line(p,c,w=2,dash=[]){g.strokeStyle=css(c);g.lineWidth=w;g.setLineDash(dash);g.beginPath();let on=false;for(const a of p){if(!a||!isFinite(a[1])){on=false;continue;}const x=X(a[0]),y=Y(a[1]);on?g.lineTo(x,y):g.moveTo(x,y);on=true;}g.stroke();g.setLineDash([]);},
+  poly(p,c,al=1){g.globalAlpha=al;g.fillStyle=css(c);g.beginPath();p.forEach((a,i)=>i?g.lineTo(X(a[0]),Y(a[1])):g.moveTo(X(a[0]),Y(a[1])));g.closePath();g.fill();g.globalAlpha=1;},
+  dot(x,y,c,r=4.5){g.fillStyle=css(c);g.beginPath();g.arc(X(x),Y(y),r,0,7);g.fill();g.strokeStyle=css('--space');g.lineWidth=1.5;g.stroke();},
+  disc(x,y,R,c,al=1){g.globalAlpha=al;g.fillStyle=css(c);g.beginPath();g.arc(X(x),Y(y),Math.max(2,Math.abs(X(R)-X(0))),0,7);g.fill();g.globalAlpha=1;},
+  text(s,x,y,o={}){let px=X(x)+(o.dx||0),py=Y(y)+(o.dy||0);T.ptext(s,px,py,o);},
+  ptext(s,px,py,o={}){g.textAlign='left';const w=g.measureText(s).width;let l=o.al==='right'?px-w:o.al==='center'?px-w/2:px;l=Math.max(3,Math.min(q.W-w-3,l));py=Math.max(12,Math.min(q.H-4,py));g.lineWidth=4;g.strokeStyle=css('--space');g.strokeText(s,l,py);g.fillStyle=css(o.c||'--ink2');g.fillText(s,l,py);},
+  arrow(x0,y0,dx,dy,c,w=2){const a=X(x0),b=Y(y0),n=Math.hypot(dx,dy);if(n<2)return;g.strokeStyle=g.fillStyle=css(c);g.lineWidth=w;const e=a+dx,f=b+dy,u=dx/n,v=dy/n;g.beginPath();g.moveTo(a,b);g.lineTo(e-u*6,f-v*6);g.stroke();g.beginPath();g.moveTo(e,f);g.lineTo(e-u*9-v*4,f-v*9+u*4);g.lineTo(e-u*9+v*4,f-v*9-u*4);g.closePath();g.fill();}};
+  return T; }
+// equal-scale drawing that contains the box [x0,x1] x [y0,y1]
+function scene(id,x0,x1,y0,y1,pad=16){ const q=begin(id), k=Math.min((q.W-2*pad)/(x1-x0),(q.H-2*pad)/(y1-y0)), cx=(x0+x1)/2, cy=(y0+y1)/2;
+  const T=tools(q,x=>q.W/2+(x-cx)*k,y=>q.H/2-(y-cy)*k); T.k=k; return T; }
+// x-y plot. o={x:[a,b],y:[a,b],xl,yl,curves:[{n,p,c,w,dash,u,d}],bands:[[x0,x1,color]],logx,logy}
+function plot(id,o){ const q=begin(id), g=q.g, sm=q.W<420, L=sm?48:56, R=14, Tt=26, B=38, x0=o.x[0],x1=o.x[1],y0=o.y[0],y1=o.y[1];
+  const lx=o.logx?Math.log10:v=>v, ly=o.logy?v=>Math.log10(Math.max(v,1e-30)):v=>v;
+  const X=v=>L+(lx(v)-lx(x0))/(lx(x1)-lx(x0))*(q.W-L-R), Y=v=>q.H-B-(ly(v)-ly(y0))/(ly(y1)-ly(y0))*(q.H-B-Tt), T=tools(q,X,Y);
+  (o.bands||[]).forEach(b=>{g.globalAlpha=b[3]||0.12;g.fillStyle=css(b[2]);g.fillRect(X(b[0]),Tt,X(b[1])-X(b[0]),q.H-B-Tt);g.globalAlpha=1;});
+  const ticks=(a,b,log,n)=>{ if(log){const r=[];for(let e=Math.ceil(Math.log10(a)-1e-9);e<=Math.log10(b)+1e-9;e++) r.push(Math.pow(10,e)); return [r,1];} const s=nice(b-a,n),r=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+s*1e-9;v+=s) r.push(v); return [r,s]; };
+  g.lineWidth=1; g.fillStyle=css('--ink2');
+  const [tx,sx]=ticks(x0,x1,o.logx,x1>=5000?(sm?3:4):sm?4:6), [ty,sy]=ticks(y0,y1,o.logy,5);
+  g.strokeStyle=css('--grid'); g.beginPath();
+  g.textAlign='center'; tx.forEach(v=>{g.moveTo(X(v),Tt);g.lineTo(X(v),q.H-B);{const s=o.logx?sup(Math.round(Math.log10(v))):tick10(v,sx);g.fillText(s,Math.min(X(v),q.W-3-g.measureText(s).width/2),q.H-B+14);}});
+  g.textAlign='right'; ty.forEach(v=>{g.moveTo(L,Y(v));g.lineTo(q.W-R,Y(v));g.fillText(o.logy?sup(Math.round(Math.log10(v))):tick10(v,sy),L-5,Y(v)+4);}); g.stroke();
+  g.strokeStyle=css('--ink2'); g.beginPath(); g.moveTo(L,Tt); g.lineTo(L,q.H-B); g.lineTo(q.W-R,q.H-B); g.stroke();
+  g.textAlign='center'; g.fillText(o.xl,(L+q.W-R)/2,q.H-6); g.textAlign='left'; g.fillText(o.yl,4,13);
+  g.save(); g.beginPath(); g.rect(L,Tt-3,q.W-L-R+3,q.H-B-Tt+4); g.clip(); o.curves.forEach(c=>T.line(c.p,c.c,c.w||2.2,c.dash||[])); g.restore();
+  T.vline=(v,c,s,o2={})=>{T.line([[v,y0],[v,y1]],c,1.3,[4,3]); if(s) T.ptext(s,X(v)+(o2.al==='right'?-4:4),Tt+(o2.dy||12),o2);};
+  T.hline=(v,c,s,o2={})=>{T.line([[x0,v],[x1,v]],c,1.3,[4,3]); if(s) T.ptext(s,o2.al==='right'?q.W-R-2:L+5,Y(v)+(o2.dy||-5),o2);};
+  q.pl={o,X,x0,x1,L,R}; q.after=()=>{ if(q.hv!=null){g.strokeStyle=css('--ink2');g.lineWidth=1;g.beginPath();g.moveTo(X(q.hv),Tt);g.lineTo(X(q.hv),q.H-B);g.stroke();} };
+  q.after(); return T; }
+function interp(p,x){ for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i]; if(!a||!b||!isFinite(a[1])||!isFinite(b[1])) continue; if((x-a[0])*(x-b[0])<=0&&a[0]!==b[0]) return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);} return null; }
+function hover(id,e){ const q=CV[id]; if(!q.pl) return; const r=q.c.getBoundingClientRect(), px=e.clientX-r.left, P=q.pl, o=P.o; let f=(px-P.L)/(q.W-P.L-P.R); if(f<0||f>1){q.tip.style.display='none';return;}
+  const x=o.logx?Math.pow(10,Math.log10(P.x0)+f*(Math.log10(P.x1)-Math.log10(P.x0))):P.x0+f*(P.x1-P.x0); q.hv=x; frame();
+  const rows=o.curves.filter(c=>c.n).map(c=>{const v=interp(c.p,x); return v===null?null:`${c.n} ${fmt(v,c.d??2)}`;}).filter(Boolean);
+  if(!rows.length){q.tip.style.display='none';return;}
+  q.tip.innerHTML=`${o.xl} ${fmt(x,o.xd??2)}<br>`+rows.join('<br>'); q.tip.style.display='block'; const w=q.tip.offsetWidth; q.tip.style.left=Math.max(2,Math.min(q.W-w-2,px+10))+'px'; q.tip.style.top='22px'; }
+function start(){ PB[0]&&Object.keys(PRESETS[PB[0].dataset.p]).forEach(k=>FLD[k](PRESETS[PB[0].dataset.p][k])); if(OPT.tau0!=null) tau=OPT.tau0; update(); PB[0]&&PB[0].setAttribute('aria-pressed','true'); new ResizeObserver(size).observe(document.querySelector('.views')); matchMedia('(prefers-color-scheme: dark)').addEventListener('change',frame); size(); }
+
+// ---------------- model and drawing for this example
+const MUE=398600, RE=6378, MUS=1.32712e11, R1=149.6e6, SOI=925000, D=180/Math.PI, DAY=86400, VE=Math.sqrt(MUS/R1);
+// departure hyperbola from a circular parking orbit of radius rp with hyperbolic excess speed vi
+function hyper(vi,rp){ const e=1+rp*vi*vi/MUE, vp=Math.sqrt(vi*vi+2*MUE/rp), vc=Math.sqrt(MUE/rp), h=rp*vp, a=MUE/vi**2, ti=Math.acos(-1/e), p=h*h/MUE;
+  const rTh=t=>p/(1+e*Math.cos(t)), tF=F=>(e*Math.sinh(F)-F)*Math.sqrt(a**3/MUE), rF=F=>a*(e*Math.cosh(F)-1), thF=F=>2*Math.atan(Math.sqrt((e+1)/(e-1))*Math.tanh(F/2));
+  const FS=Math.acosh((1+SOI/a)/e), sv=r=>Math.sqrt(vi*vi+2*MUE/r);
+  const Ft=t=>{let F=Math.asinh(t*Math.sqrt(MUE/a**3)/e); for(let i=0;i<80;i++){const d=(tF(F)-t)/((e*Math.cosh(F)-1)*Math.sqrt(a**3/MUE)); F-=d; if(Math.abs(d)<1e-13) break;} return F;};
+  return {vi,rp,e,vp,vc,h,a,ti,rTh,FS,tS:tF(FS),thS:thF(FS),MS:e*Math.sinh(FS)-FS,vS:sv(SOI),sv,Dl:a*Math.sqrt(e*e-1),dl:2*Math.asin(1/e),ve:Math.sqrt(2*MUE/rp),dv:vp-vc,
+    at:t=>{const F=Ft(t), r=rF(F); return {r,th:thF(F),v:sv(r)};}}; }
+function drawGeo(id,m,now,dir='direction of v∞'){ const H=m.H, rot=-H.ti, xy=(r,t)=>[r*Math.cos(t+rot),r*Math.sin(t+rot)], big=Math.max(H.Dl,3*H.rp), Q=scene(id,-2.2*H.rp,2.6*big,-1.25*big,2*H.rp,14);
+  Q.line([[H.a*H.e*Math.cos(rot),-H.Dl],[1e9/Q.k/1e3,-H.Dl]],'--ink2',1.2,[5,4]); Q.line([[0,0],[2.6*big,0]],'--line',1);
+  Q.disc(0,0,RE,'--earth',0.45); Q.line(lin(0,360,180).map(d=>xy(H.rp,d/D)),'--moon',1.5);
+  Q.line(lin(0,H.ti*0.9995,400).map(t=>xy(H.rTh(t),t)).filter(q=>q[0]<20*big),'--accent',2.4);
+  const p=xy(H.rp,0); Q.dot(p[0],p[1],'--good',5); Q.text('burn',p[0],p[1],{al:'right',dx:-8,dy:12});
+  Q.line([[2*big,0],[2*big,-H.Dl]],'--ink2',1,[2,3]); Q.text(`Δ = ${fmt(H.Dl,0)} km`,2*big,-H.Dl/2,{dx:5,al:Q.W<420?'right':'left',dy:4}); Q.text(dir,0.9*big,-H.Dl,{dy:15});
+  if(now){const q=xy(now.r,now.th); Q.dot(q[0],q[1],'--accent',6);} }
+const span=(t)=>t<7200?fmt(t/60,1)+' min':t<3*DAY?fmt(t/3600,1)+' h':fmt(t/DAY,1)+' d';
+
+const MUJ=1.267e8, RJ=778.6e6, AU=149.6e6, VJ=Math.sqrt(MUS/RJ), A1=0.25, A2=0.6, RMAX=9*AU;
+// conic around the Sun from radius R with radial and transverse speed
+function leg(R,vr,vt,end){ const h=R*vt, eps=(vr*vr+vt*vt)/2-MUS/R, e=Math.sqrt(Math.max(0,1+2*eps*h*h/MUS**2)), p=h*h/MUS; const c0=Math.min(1,Math.max(-1,(p/R-1)/e)), t0=(vr<-1e-9?-1:1)*Math.acos(c0);
+  const ra=e<1?p/(1-e):Infinity, stopR=Math.min(end,ra), t1=ra<=end?Math.PI:Math.acos(Math.max(-1,Math.min(1,(p/end-1)/e))), N=3000, P=[]; let t=0; const r=x=>p/(1+e*Math.cos(x)), dt=(t1-t0)/N;
+  for(let i=0;i<=N;i++){const x=t0+i*dt, ri=r(x); if(i) {const rm=r(x-dt/2), r0=r(x-dt); t+=dt*(r0*r0+4*rm*rm+ri*ri)/6/h;} P.push([t,ri,x-t0,Math.sqrt(2*(eps+MUS/ri))]);}
+  return {h,eps,e,p,a:-MUS/2/eps,ra,t0,t1,P,T:t,hit:ra>end}; }
+const at=(P,t)=>{let lo=0,hi=P.length-1; while(hi-lo>1){const m=(lo+hi)>>1; P[m][0]<=t?lo=m:hi=m;} const a=P[lo],b=P[hi],f=b[0]>a[0]?Math.min(1,(t-a[0])/(b[0]-a[0])):0; return a.map((v,i)=>v+f*(b[i]-v));};
+function solve(p){ const vi=Math.sqrt(p.C3), H=hyper(vi,RE+p.hp), v1=VE+vi, L1=leg(R1,0,v1,RJ), m={H,vi,v1,L1,ve1:Math.sqrt(2*MUS/R1),th1:L1.t1};
+  if(L1.hit){ const vt=L1.h/RJ, vr=Math.sqrt(Math.max(0,2*(L1.eps+MUS/RJ)-vt*vt)), w=[vr,vt-VJ], vij=Math.hypot(...w), rp=p.rj*1000, ej=1+rp*vij*vij/MUJ, dl=2*Math.asin(1/ej);
+    const rot=s=>[w[0]*Math.cos(s)-w[1]*Math.sin(s),w[0]*Math.sin(s)+w[1]*Math.cos(s)], c=[rot(dl),rot(-dl)], sp=c.map(q=>Math.hypot(q[0],q[1]+VJ)), o=sp[0]>=sp[1]?c[0]:c[1], L2=leg(RJ,o[0],o[1]+VJ,RMAX);
+    Object.assign(m,{vr,vt,w,o,vij,ej,dl,vb:Math.hypot(vr,vt),va:Math.max(...sp),L2}); }
+  return m; }
+const pos=(m,f)=>{ if(f<=A1) return {k:0,t:m.H.tS*Math.pow(f/A1,4)}; if(!m.L1.hit) return {k:1,t:m.L1.T*(f-A1)/(1-A1)}; return f<=A2?{k:1,t:m.L1.T*(f-A1)/(A2-A1)}:{k:2,t:m.L2.T*(f-A2)/(1-A2)}; };
+function tlabel(m,f){const p=pos(m,f); return (p.k===0?'departure ':p.k===1?'cruise ':'after Jupiter ')+(p.k===2&&p.t>400*DAY?fmt(p.t/DAY/365.25,1)+' yr':span(p.t));}
+function show(m){ const H=m.H, L=m.L1; put('vi',fmt(m.vi,3)+' km/s','√C₃'); put('dv',fmt(H.dv,3)+' km/s',`${fmt(H.vc,3)} to ${fmt(H.vp,3)} km/s`); put('e',H.e.toFixed(4),`h = ${fmt(H.h,0)} km²/s`); put('ti',fmt(H.ti*D,1)+'°',`Δ = ${fmt(H.Dl,0)} km, δ = ${fmt(H.dl*D,1)}°`); put('ts',fmt(H.tS/3600,1)+' h',`v = ${fmt(H.vS,3)} km/s there`);
+  put('vs',fmt(m.v1,3)+' km/s','solar escape '+fmt(m.ve1,3)); put('ra',L.eps<0?fmt(L.ra/AU,2)+' AU':'none',L.eps<0?`a = ${fmt(L.a/AU,2)} AU, e = ${L.e.toFixed(3)}`:'already on an escape path');
+  if(!L.hit){ put('v',pill('bad','Does not reach Jupiter'),`turns back at ${fmt(L.ra/AU,2)} AU, Jupiter is at ${fmt(RJ/AU,2)} AU`); ['tj','vj','ej','gain','e2'].forEach(k=>put(k,'none','no flyby')); return; }
+  const s=m.L2.eps>0, hitJ=st.rj*1000<71492; put('v',pill(s?'good':'warn',s?'Leaves the solar system after Jupiter':'Stays bound to the Sun after Jupiter'),s?`${fmt(Math.sqrt(2*m.L2.eps),1)} km/s left far from the Sun`:`new aphelion ${fmt(m.L2.ra/AU,1)} AU`);
+  put('tj',fmt(L.T/DAY,0)+' d',`sweeps ${fmt(m.th1*D,1)}° around the Sun`); put('vj',fmt(m.vij,2)+' km/s',''); put('ej',m.ej.toFixed(3),`δ = ${fmt(m.dl*D,1)}°`); put('gain',`${fmt(m.vb,1)} to ${fmt(m.va,1)} km/s`,`solar escape there ${fmt(Math.sqrt(2*MUS/RJ),1)}`); put('e2',fmt(m.L2.eps,1)+' km²/s²',`before ${fmt(L.eps,1)}, e = ${m.L2.e.toFixed(3)}`); }
+function draw(m,f){ const p=pos(m,f), n=p.k===0?m.H.at(p.t):null; drawGeo('geo',m,n);
+  const c1=q=>[q[1]*Math.cos(q[2]),q[1]*Math.sin(q[2])], c2=q=>[q[1]*Math.cos(q[2]+m.th1),q[1]*Math.sin(q[2]+m.th1)], circ=r=>lin(0,360,240).map(d=>[r*Math.cos(d/D),r*Math.sin(d/D)]);
+  const Q=scene('hel',-9.2*AU,6.2*AU,-6*AU,6*AU,6); Q.line(circ(R1),'--earth',1.5); Q.line(circ(RJ),'--lp',1.5); Q.disc(0,0,0.18*AU,'--warn'); Q.line(m.L1.P.map(c1),'--accent',2.4);
+  if(m.L1.hit) Q.line(m.L2.P.map(c2),'--good',2.4);
+  const tt=p.k===0?0:p.k===1?p.t:m.L1.T+p.t, w1=VE/R1, wj=VJ/RJ, aJ=(m.L1.hit?m.th1:Math.PI)-wj*(m.L1.T-tt), a1=w1*tt; Q.dot(R1*Math.cos(a1),R1*Math.sin(a1),'--earth',4); Q.dot(RJ*Math.cos(aJ),RJ*Math.sin(aJ),'--lp',6); Q.text('Jupiter',RJ*Math.cos(aJ),RJ*Math.sin(aJ),{dx:9,dy:14});
+  const now=p.k===0?m.L1.P[0]:at(p.k===1?m.L1.P:m.L2.P,p.t), q=p.k===2?c2(now):c1(now); Q.dot(q[0],q[1],p.k===2?'--good':'--accent',6);
+  const cs=[{n:'before',p:m.L1.P.map(q=>[q[1]/AU,q[3]]),c:'--accent',d:2},{n:'escape',p:lin(1,9,150).map(r=>[r,Math.sqrt(2*MUS/r/AU)]),c:'--moon',dash:[6,4],w:1.7,d:2}]; if(m.L1.hit) cs.push({n:'after',p:m.L2.P.map(q=>[q[1]/AU,q[3]]),c:'--good',d:2});
+  const A=plot('spd',{x:[0,9],y:[0,55],xl:'distance from the Sun (AU)',yl:'speed (km/s)',curves:cs}); if(m.L1.hit){A.line([[RJ/AU,m.vb],[RJ/AU,m.va]],'--good',1.6,[3,3]); A.text('Jupiter',RJ/AU,m.va,{dy:-10,al:'center'});} A.dot(now[1]/AU,now[3],p.k===2?'--good':'--accent');
+  const id='tri'; if(!m.L1.hit){const T=scene(id,0,1,0,1); T.text('No flyby, the path does not reach Jupiter.',0.5,0.5,{al:'center'}); return;}
+  const pts=[[0,0],[0,VJ],[m.vr,m.vt],[m.o[0],m.o[1]+VJ]], xs=pts.map(a=>a[0]), ys=pts.map(a=>a[1]), T=scene(id,Math.min(...xs)-3,Math.max(...xs)+6,Math.min(...ys)-1.5,Math.max(...ys)+2,14), ar=(a,b,c,w)=>T.arrow(a[0],a[1],(b[0]-a[0])*T.k,-(b[1]-a[1])*T.k,c,w);
+  ar(pts[0],pts[1],'--lp',2.5); ar(pts[1],pts[2],'--moon',2); ar(pts[1],pts[3],'--moon',2); ar(pts[0],pts[2],'--accent',2.8); ar(pts[0],pts[3],'--good',2.8);
+  const mid=(a,b,s,o)=>T.text(s,(a[0]+b[0])/2,(a[1]+b[1])/2,o); mid(pts[0],pts[1],`Jupiter ${fmt(VJ,1)}`,{al:'right',dx:-6}); mid(pts[0],pts[2],`before ${fmt(m.vb,1)}`,{dx:8,dy:14}); T.text(`after ${fmt(m.va,1)} km/s`,pts[3][0],pts[3][1],{dx:6,dy:-6}); T.text('outward from the Sun is to the right',Math.min(...xs)-3,Math.min(...ys)-1.5,{dy:4}); }
+
+start();
+window.__lab={solve,st,get M(){return M;}};
+})();
+</script>
+</body>
+</html>

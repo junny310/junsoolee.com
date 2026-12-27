@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juno Gravity Assist Lab</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E; --sun:#B07A00;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --sun:#F2C14E;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --sun:#F2C14E;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent2);color:var(--panel)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+@media (max-width:700px){.views{grid-template-columns:1fr}}
+.canvasbox{position:relative;aspect-ratio:1/1;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%;touch-action:auto}
+.vtitle{position:absolute;left:10px;top:8px;background:color-mix(in srgb,var(--panel) 85%,transparent);padding:1px 6px;border-radius:4px;font:600 11px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--ink2)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px;max-width:calc(100% - 20px)}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 11px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.run{width:100%;font:600 14px var(--body);padding:9px;border-radius:8px;border:0;background:var(--ink);color:var(--panel);cursor:pointer;margin-top:4px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+.notice{font-size:13px;margin:0;padding-left:18px} .notice li{margin-bottom:4px}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Juno Gravity Assist Lab</h1>
+    <p class="sub">Juno's 9 Oct 2013 Earth flyby as a patched conic. Pick the perigee and the approach speed, find the turn angle δ, then add Earth's orbital velocity to see the speed change relative to the Sun.</p>
+  </div>
+  <div class="units">μ⊕ = 398,600 km³/s² · R⊕ = 6,378 km<br>V⊕ = 29.78 km/s · v∞, α representative</div>
+</header>
+
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Cases</span>
+  <button id="p-juno" data-p="juno" aria-pressed="true">Juno 2013</button>
+  <button id="p-low" data-p="low" aria-pressed="false">Low flyby 200 km</button>
+  <button id="p-far" data-p="far" aria-pressed="false">Distant flyby 20,000 km</button>
+  <button id="p-lead" data-p="lead" aria-pressed="false">Leading side (slow-down)</button>
+</div>
+
+<div class="main">
+  <section class="stage" aria-label="Flyby views">
+    <div class="views">
+      <div class="canvasbox">
+        <canvas id="cv" role="img" aria-label="Flyby hyperbola around Earth drawn to scale, with asymptotes, aiming radius and perigee"></canvas>
+        <div class="vtitle">Earth frame · to scale</div>
+        <div class="legend" id="lg1">—</div>
+      </div>
+      <div class="canvasbox">
+        <canvas id="cv2" role="img" aria-label="Heliocentric velocity vector triangle before and after the flyby"></canvas>
+        <div class="vtitle">Sun frame · velocity vectors</div>
+        <div class="legend" id="lg2">km/s</div>
+      </div>
+    </div>
+    <div class="readouts" aria-live="polite">
+      <div class="ro"><div class="k">Eccentricity e</div><div class="v" id="r-e">—</div><div class="n">1 + r<sub>p</sub>v∞²/μ</div></div>
+      <div class="ro"><div class="k">Turn angle δ</div><div class="v" id="r-d">—</div><div class="n" id="r-thi">&nbsp;</div></div>
+      <div class="ro"><div class="k">Aiming radius Δ</div><div class="v" id="r-D">—</div><div class="n" id="r-DR">&nbsp;</div></div>
+      <div class="ro"><div class="k">Perigee speed v<sub>p</sub></div><div class="v" id="r-vp">—</div><div class="n" id="r-h">&nbsp;</div></div>
+      <div class="ro"><div class="k">|Δv| (vector)</div><div class="v" id="r-dv">—</div><div class="n">2 v∞ sin(δ/2)</div></div>
+      <div class="ro"><div class="k">Sun-frame speed before</div><div class="v" id="r-vb">—</div><div class="n">|V⊕ + v∞,in|</div></div>
+      <div class="ro"><div class="k">Sun-frame speed after</div><div class="v" id="r-va">—</div><div class="n">|V⊕ + v∞,out|</div></div>
+      <div class="ro"><div class="k">Speed change</div><div class="v" id="r-gain">—</div><div class="n" id="r-gainn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Energy change (Sun)</div><div class="v" id="r-dE">—</div><div class="n">V⊕ · Δv, per kg</div></div>
+      <div class="ro"><div class="k">Energy change (Earth)</div><div class="v" id="r-dE0">—</div><div class="n" id="r-eps">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Flyby</h2>
+      <div class="field"><label for="vi">Excess speed v∞ (km/s)</label><input type="number" id="vi-n" step="0.01" min="1" max="20" aria-label="Excess speed value"><input type="range" id="vi" min="1" max="20" step="0.01"><div class="hint">10.0 km/s is back-solved so |Δv| ≈ 7.3 km/s (publicized), not a published v∞.</div></div>
+      <div class="field"><label for="alt">Perigee altitude (km)</label><input type="number" id="alt-n" step="10" min="200" max="20000" aria-label="Perigee altitude value"><input type="range" id="alt" min="200" max="20000" step="10"><div class="hint">Juno: about 560 km (approximate).</div></div>
+      <div class="field"><label for="al">Approach angle α (deg)</label><input type="number" id="al-n" step="0.1" min="-180" max="180" aria-label="Approach angle value"><input type="range" id="al" min="-180" max="180" step="0.1"><div class="hint">Direction of the incoming v∞, measured counter-clockwise from Earth's velocity (y points to the Sun). −68° (pointing away from the Sun) is back-solved so the Sun-relative speed goes ≈ 35 → 39 km/s (publicized); the sign (outbound, just after the ≈0.88 AU perihelion) is inferred from the orbit timing.</div></div>
+      <div class="seg" role="group" aria-label="Which side of Earth">
+        <button id="s-trail" aria-pressed="true">Trailing side (behind)</button>
+        <button id="s-lead" aria-pressed="false">Leading side (in front)</button>
+      </div>
+      <p class="note" id="siden" hidden>&nbsp;</p>
+      <button class="run" id="best">Best α for the largest speed gain</button>
+      <p class="note" id="bestn">&nbsp;</p>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <ul class="notice">
+        <li>The spacecraft leaves Earth with the <b>same</b> v∞ it arrived with: no energy change in Earth's frame.</li>
+        <li>Behind Earth, Δv (pointing from perigee to Earth's center) has a component along V⊕: the Sun-frame speed rises. In front, it falls.</li>
+        <li><b>|Δv| is not the speed gain.</b> Juno-like: |Δv| ≈ 7.3 km/s, but the speed rises ≈ 4.3 km/s. Press <b>Best α</b>: the gain equals |Δv| only when Δv ∥ V<sub>before</sub>.</li>
+        <li>Lower perigee or slower approach → bigger bend. |Δv| peaks at v∞ = √(μ/r<sub>p</sub>).</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: patched conics, planar. Earth frame: two-body hyperbola about Earth, Sun ignored. Sun frame: instantaneous velocity change at Earth's position, Earth on a circular orbit at 29.78 km/s, x along Earth's velocity and y toward the Sun. The flyby date and altitude are approximate; v∞ = 10.0 km/s and α = −68° are representative values back-solved to match the publicized ≈7.3 km/s velocity change and ≈35 → 39 km/s Sun-relative speed (a 0.88 × 2.3 AU pre-flyby orbit, met on the way out just after perihelion, gives v∞ ≈ 10.1 km/s at α ≈ −68°; the outbound sense is inferred from the orbit timing). Companion to the AESP 420 lecture example "Juno's 2013 Earth flyby" (10/29).</p>
+</div>
+
+<script>
+(()=>{
+const MU=398600, RE=6378, VE=29.78;
+const $=id=>document.getElementById(id);
+const st={vi:10.0,alt:560,al:-68,side:-1};   // side: -1 trailing (perigee behind Earth), +1 leading
+let R={};
+const rot=(v,a)=>[v[0]*Math.cos(a)-v[1]*Math.sin(a), v[0]*Math.sin(a)+v[1]*Math.cos(a)];
+const nrm=v=>Math.hypot(v[0],v[1]);
+// rotation sense (+1 ccw, -1 cw) that puts perigee on the requested side: perigee lies along -dv,
+// its x coordinate is proportional to s*sin(alpha + s*delta/2); trailing = the more negative x
+function sense(a,d,side){ const px=s=>s*Math.sin(a+s*d/2); const tr=px(1)<px(-1)?1:-1; return side<0?tr:-tr; }
+function model(){
+  const rp=RE+st.alt, e=1+rp*st.vi**2/MU, d=2*Math.asin(1/e), vp=Math.sqrt(st.vi**2+2*MU/rp), h=rp*vp, D=h/st.vi, thi=Math.acos(-1/e);
+  const a=st.al*Math.PI/180, vin=[st.vi*Math.cos(a), st.vi*Math.sin(a)], vout=rot(vin,sense(a,d,st.side)*d);
+  const Vb=[VE+vin[0],vin[1]], Va=[VE+vout[0],vout[1]], dv=[vout[0]-vin[0],vout[1]-vin[1]];
+  R={rp,e,d,vp,h,D,thi,vin,vout,Vb,Va,dv,nb:nrm(Vb),na:nrm(Va),dvm:nrm(dv),dE:VE*dv[0]};
+}
+function bestAlpha(){ let best=-1e9,ab=0; const d=2*Math.asin(1/(1+(RE+st.alt)*st.vi**2/MU));
+  for(let x=-1800;x<1800;x++){ const al=x/10, a=al*Math.PI/180;
+    const vi=[st.vi*Math.cos(a),st.vi*Math.sin(a)], vo=rot(vi,sense(a,d,st.side)*d); const g=nrm([VE+vo[0],vo[1]])-nrm([VE+vi[0],vi[1]]); const s=st.side<0?g:-g;
+    // mirror-image optima tie: keep the one on the same side of V_E as the current alpha
+    if(s>best+1e-9 || (Math.abs(s-best)<=1e-9 && Math.abs(al-st.al)<Math.abs(ab-st.al))){best=Math.max(s,best);ab=al;} } return ab; }
+const sup=n=>String(n).replace(/[-0-9]/g,c=>'⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]);
+function sci(x,p){const ex=Math.floor(Math.log10(Math.abs(x))); return (x/10**ex).toFixed(p)+'×10'+sup(ex);}
+const sg=(x,p)=>(x>=0?'+':'−')+Math.abs(x).toFixed(p);
+function readouts(){
+  $('r-e').textContent=R.e.toFixed(3); $('r-d').textContent=(R.d*180/Math.PI).toFixed(2)+'°'; $('r-thi').textContent='θ∞ = '+(R.thi*180/Math.PI).toFixed(2)+'°';
+  $('r-D').textContent=Math.round(R.D)+' km'; $('r-DR').innerHTML=(R.D/RE).toFixed(3)+' R⊕ · r<sub>p</sub> = '+Math.round(R.rp)+' km';
+  $('r-vp').textContent=R.vp.toFixed(2)+' km/s'; $('r-h').textContent='h = '+sci(R.h,3)+' km²/s';
+  $('r-dv').textContent=R.dvm.toFixed(3)+' km/s';
+  $('r-vb').textContent=R.nb.toFixed(2)+' km/s'; $('r-va').textContent=R.na.toFixed(2)+' km/s';
+  const g=R.na-R.nb; $('r-gain').innerHTML=`<span class="pill ${g>=0?'good':'bad'}">${sg(g,3)} km/s</span>`;
+  $('r-gainn').textContent=g>=0?'speeds up (relative to the Sun)':'slows down (relative to the Sun)';
+  $('r-dE').textContent=sg(R.dE,1)+' MJ/kg'; $('r-dE0').textContent='0 MJ/kg'; $('r-eps').textContent='v∞²/2 = '+(st.vi**2/2).toFixed(2)+' km²/s² in and out';
+  const px=-R.dv[0], py=-R.dv[1];   // perigee direction = -dv
+  $('lg1').textContent=(px<-1e-9?'perigee behind Earth':px>1e-9?'perigee in front of Earth':'perigee beside Earth')+(py>0?', sunward':', away from Sun')+(W<400?'':' · Δ = '+Math.round(R.D)+' km');
+  { const a=st.al*Math.PI/180, q=[Math.sin(a+R.d/2),-Math.sin(a-R.d/2)], f=q[0]>1e-9&&q[1]>1e-9, b=q[0]<-1e-9&&q[1]<-1e-9; $('siden').hidden=!(f||b);
+    $('siden').textContent=`At this α both possible paths have their perigee ${f?'in front of':'behind'} the Earth. The two buttons then only select the direction of the turn, and the speed ${f?'falls':'rises'} for both.`; }
+  $('lg2').textContent='α = '+st.al.toFixed(1)+'° · δ = '+(R.d*180/Math.PI).toFixed(2)+'°';
+}
+// ---------- bindings
+function bind(id,key,fmt){ const r=$(id), n=$(id+'-n');
+  const set=v=>{v=+v; const lo=+n.min, hi=+n.max; if(!isFinite(v)) v=lo; v=Math.min(hi,Math.max(lo,v)); st[key]=v; r.value=v; n.value=fmt(v);};
+  r.addEventListener('input',()=>{set(r.value); clearPreset(); update();}); n.addEventListener('change',()=>{set(n.value); clearPreset(); update();}); return set; }
+const setVi=bind('vi','vi',v=>v.toFixed(2)), setAlt=bind('alt','alt',v=>v.toFixed(0)), setAl=bind('al','al',v=>v.toFixed(1));
+function setSide(s){ st.side=s; $('s-trail').setAttribute('aria-pressed',s<0); $('s-lead').setAttribute('aria-pressed',s>0); }
+$('s-trail').onclick=()=>{setSide(-1); clearPreset(); update();}; $('s-lead').onclick=()=>{setSide(1); clearPreset(); update();};
+$('best').onclick=()=>{ const a=bestAlpha(); setAl(a); clearPreset(); update(); $('bestn').textContent=(st.side<0?'Largest gain':'Largest slow-down')+' at α = '+a.toFixed(1)+'°: the speed change then equals ±|Δv|.'; };
+function clearPreset(){document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false')); $('bestn').innerHTML='&nbsp;';}
+const PRE={juno:{vi:10.0,alt:560,al:-68,side:-1}, low:{vi:10.0,alt:200,al:-68,side:-1}, far:{vi:10.0,alt:20000,al:-68,side:-1}, lead:{vi:10.0,alt:560,al:-68,side:1}};
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{ const p=PRE[b.dataset.p]; setVi(p.vi); setAlt(p.alt); setAl(p.al); setSide(p.side);
+  clearPreset(); b.setAttribute('aria-pressed','true'); update(); });
+// ---------- drawing
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const cv=$('cv'), c1=cv.getContext('2d'), cv2=$('cv2'), c2=cv2.getContext('2d'); let W=0,H=0,W2=0,H2=0,DPR=1;
+function resize(){ DPR=window.devicePixelRatio||1; let r=cv.getBoundingClientRect(); W=r.width; H=r.height; cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  r=cv2.getBoundingClientRect(); W2=r.width; H2=r.height; cv2.width=Math.round(W2*DPR); cv2.height=Math.round(H2*DPR); readouts(); draw(); }
+function arrow(c,x0,y0,x1,y1,col,lw,dash){ c.strokeStyle=col; c.fillStyle=col; c.lineWidth=lw||2; c.setLineDash(dash||[]); c.beginPath(); c.moveTo(x0,y0); c.lineTo(x1,y1); c.stroke(); c.setLineDash([]);
+  const a=Math.atan2(y1-y0,x1-x0), L=9; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x1-L*Math.cos(a-0.4),y1-L*Math.sin(a-0.4)); c.lineTo(x1-L*Math.cos(a+0.4),y1-L*Math.sin(a+0.4)); c.closePath(); c.fill(); }
+function label(c,t,x,y,col,al){ c.fillStyle=col; c.font='12px '+css('--body'); c.textAlign=al||'left'; c.fillText(t,x,y); }
+function draw(){ if(!W) return; drawEarth(); drawVec(); }
+function drawEarth(){
+  const c=c1; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W,H);
+  const ext=Math.max(30000, 2.6*Math.max(R.rp,R.D)); const s=Math.min(W,H)/(2*ext); const X=x=>W/2+x*s, Y=y=>H/2-y*s;
+  // grid every 10,000 km
+  c.strokeStyle=css('--grid'); c.lineWidth=1; c.beginPath(); const g=ext>60000?20000:10000;
+  for(let x=-Math.ceil(ext/g)*g;x<=ext;x+=g){c.moveTo(X(x),0);c.lineTo(X(x),H);c.moveTo(0,Y(x));c.lineTo(W,Y(x));} c.stroke();
+  const dvh=[-R.dv[0]/R.dvm,-R.dv[1]/R.dvm];            // perigee direction = -dv
+  const sm=[R.vin[0]+R.vout[0],R.vin[1]+R.vout[1]], sn=nrm(sm), yh=[sm[0]/sn,sm[1]/sn];
+  const p=R.h**2/MU, N=600, thm=R.thi*0.995; c.strokeStyle=css('--lp'); c.lineWidth=2.4; c.beginPath();
+  for(let i=0;i<=N;i++){ const th=-thm+2*thm*i/N, r=p/(1+R.e*Math.cos(th)); if(r>4*ext) continue; const x=r*Math.cos(th)*dvh[0]+r*Math.sin(th)*yh[0], y=r*Math.cos(th)*dvh[1]+r*Math.sin(th)*yh[1];
+    (i&&c._started)?c.lineTo(X(x),Y(y)):(c.moveTo(X(x),Y(y)),c._started=true); } c.stroke(); c._started=false;
+  // asymptotes from the center
+  const a=MU/st.vi**2, cen=[dvh[0]*a*R.e, dvh[1]*a*R.e], ui=[R.vin[0]/st.vi,R.vin[1]/st.vi], uo=[R.vout[0]/st.vi,R.vout[1]/st.vi];
+  c.strokeStyle=css('--moon'); c.setLineDash([5,5]); c.lineWidth=1.2; c.beginPath(); c.moveTo(X(cen[0]),Y(cen[1])); c.lineTo(X(cen[0]-3*ext*ui[0]),Y(cen[1]-3*ext*ui[1]));
+  c.moveTo(X(cen[0]),Y(cen[1])); c.lineTo(X(cen[0]+3*ext*uo[0]),Y(cen[1]+3*ext*uo[1])); c.stroke(); c.setLineDash([]);
+  // Earth
+  c.fillStyle=css('--earth'); c.beginPath(); c.arc(X(0),Y(0),Math.max(3,RE*s),0,7); c.fill();
+  // aiming radius
+  const k=cen[0]*ui[0]+cen[1]*ui[1], foot=[cen[0]-k*ui[0], cen[1]-k*ui[1]];
+  arrow(c,X(0),Y(0),X(foot[0]),Y(foot[1]),css('--ink'),1.5); label(c,'Δ',X(foot[0]/2)+6,Y(foot[1]/2)-6,css('--ink'));
+  // perigee marker
+  c.fillStyle=css('--lp'); c.beginPath(); c.arc(X(dvh[0]*R.rp),Y(dvh[1]*R.rp),4,0,7); c.fill();
+  { const ox=X(dvh[0]*(R.rp+RE*1.2)), oy=Y(dvh[1]*(R.rp+RE*1.2)); label(c,'perigee',ox,oy+4,css('--lp'),dvh[0]<0?'right':'left'); }
+  // direction arrows along the path
+  for(const th of [-0.7*R.thi, 0.7*R.thi]){ const r=p/(1+R.e*Math.cos(th)), q=[r*Math.cos(th)*dvh[0]+r*Math.sin(th)*yh[0], r*Math.cos(th)*dvh[1]+r*Math.sin(th)*yh[1]];
+    const t2=th+0.03, r2=p/(1+R.e*Math.cos(t2)), q2=[r2*Math.cos(t2)*dvh[0]+r2*Math.sin(t2)*yh[0], r2*Math.cos(t2)*dvh[1]+r2*Math.sin(t2)*yh[1]];
+    arrow(c,X(q[0]),Y(q[1]),X(q2[0]),Y(q2[1]),css('--lp'),2.4); }
+  // V_E and Sun direction
+  arrow(c,W-110,30,W-30,30,css('--ink'),2); label(c,'V⊕ (Earth’s motion)',W-30,50,css('--ink'),'right');
+  arrow(c,W-30,104,W-30,66,css('--sun'),2); label(c,'to the Sun',W-38,90,css('--sun'),'right');
+  // scale bar 10,000 km
+  const sb=g; c.strokeStyle=css('--ink2'); c.lineWidth=2; c.beginPath(); c.moveTo(12,H-14); c.lineTo(12+sb*s,H-14); c.stroke(); label(c,(sb/1000)+',000 km',14,H-20,css('--ink2'));
+}
+function drawVec(){
+  const c=c2; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,W2,H2);
+  const pts=[[0,0],[VE,0],R.Vb,R.Va]; let x0=Math.min(...pts.map(p=>p[0]))-3, x1=Math.max(...pts.map(p=>p[0]))+3, y0=Math.min(...pts.map(p=>p[1]))-3, y1=Math.max(...pts.map(p=>p[1]))+3;
+  const s=Math.min((W2-30)/(x1-x0),(H2-60)/(y1-y0)); const ox=(W2-(x1-x0)*s)/2, oy=(H2-(y1-y0)*s)/2+10; const X=x=>ox+(x-x0)*s, Y=y=>H2-oy-(y-y0)*s;
+  c.strokeStyle=css('--grid'); c.lineWidth=1; c.beginPath(); for(let x=Math.ceil(x0/10)*10;x<=x1;x+=10){c.moveTo(X(x),0);c.lineTo(X(x),H2);} for(let y=Math.ceil(y0/10)*10;y<=y1;y+=10){c.moveTo(0,Y(y));c.lineTo(W2,Y(y));} c.stroke();
+  // circle of possible v_inf,out tips (|v_inf| fixed)
+  c.strokeStyle=css('--moon'); c.setLineDash([3,4]); c.beginPath(); c.arc(X(VE),Y(0),st.vi*s,0,7); c.stroke(); c.setLineDash([]);
+  arrow(c,X(0),Y(0),X(VE),Y(0),css('--ink'),2.2); label(c,'V⊕ = 29.78',X(VE/2),Y(0)+((R.Vb[1]+R.Va[1])<0?-8:16),css('--ink'),'center');
+  arrow(c,X(0),Y(0),X(R.Vb[0]),Y(R.Vb[1]),css('--moon'),2,[6,4]);
+  arrow(c,X(0),Y(0),X(R.Va[0]),Y(R.Va[1]),css('--accent'),2.2,[6,4]);
+  arrow(c,X(VE),Y(0),X(R.Vb[0]),Y(R.Vb[1]),css('--moon'),2.2);
+  arrow(c,X(VE),Y(0),X(R.Va[0]),Y(R.Va[1]),css('--accent'),2.4);
+  arrow(c,X(R.Vb[0]),Y(R.Vb[1]),X(R.Va[0]),Y(R.Va[1]),css('--earth'),1.8);
+  // labels: placed beside each vector, pushed away from the centroid of the figure
+  const cx=(VE+R.Vb[0]+R.Va[0])/4, cy=(R.Vb[1]+R.Va[1])/4;
+  const lab=(p0,p1,f,t,col)=>{ const px=p0[0]+f*(p1[0]-p0[0]), py=p0[1]+f*(p1[1]-p0[1]); let nx=-(p1[1]-p0[1]), ny=p1[0]-p0[0]; const L=Math.hypot(nx,ny)||1; nx/=L; ny/=L;
+    if(nx*(px-cx)+ny*(py-cy)<0){nx=-nx;ny=-ny;} const x=X(px)+18*nx, y=Y(py)-18*ny; label(c,t,x,y+4,col,'center'); };
+  lab([VE,0],R.Vb,0.6,'v∞,in',css('--ink2')); lab([VE,0],R.Va,0.6,'v∞,out',css('--accent')); lab(R.Vb,R.Va,0.5,'Δv',css('--earth'));
+  c.font='12px '+css('--mono'); c.textAlign='left'; c.fillStyle=css('--ink2'); c.fillText('before '+R.nb.toFixed(2)+' km/s (grey dashed)',10,40); c.fillStyle=css('--accent'); c.fillText('after  '+R.na.toFixed(2)+' km/s (orange dashed)',10,56);
+}
+function update(){ model(); readouts(); draw(); }
+// init
+setVi(st.vi); setAlt(st.alt); setAl(st.al); setSide(st.side); model(); readouts();
+new ResizeObserver(resize).observe(cv); new ResizeObserver(resize).observe(cv2);
+window.__juno={st,R:()=>R};
+})();
+</script>
+</html>

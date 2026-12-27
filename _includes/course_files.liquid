@@ -3,6 +3,7 @@
   Usage: {% include course_files.liquid dir="/assets/courses/<slug>/" titles=page.file_titles %}
   Lists every static file under `dir` — drop a file in the folder and it appears
   here on the next build; no edit to the page needed.
+  Files in an `examples/` subfolder are skipped; course_examples.liquid lists those.
   Optionally add a `file_titles:` map in the page front matter (keyed by the
   file's basename) to show a friendlier name; anything unlisted falls back to
   the filename.
@@ -23,6 +24,7 @@
     </thead>
     <tbody>
       {%- for f in files -%}
+      {%- if f.path contains "/examples/" -%}{%- continue -%}{%- endif -%}
       {%- assign nice = f.basename | replace: '_', ' ' | capitalize -%}
       {%- if include.titles and include.titles[f.basename] -%}{%- assign nice = include.titles[f.basename] -%}{%- endif -%}
       <tr>

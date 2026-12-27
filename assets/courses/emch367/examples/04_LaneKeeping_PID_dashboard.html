@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PID lane keeping</title>
+<style>:root{--ground:#EEF1F5;--panel:#fff;--ink:#16202C;--ink2:#4A5566;--line:#D5DBE3;--grid:rgba(40,52,70,.12);--accent:#73000A;--on:#fff;--c1:#73000A;--c2:#1F5FA0;--c3:#B25E00;--c4:#1E7A5A;--c5:#6B6B68;--good:#1E7A46;--bad:#B3261E;--sky:#E3EDF6;--land:#C9D3BF;--far:#CBD8E3;--road:#59616C;--mark:#F4F1E4;--glass:#CFE3F2;--tire:#23282F;--rim:#C5CBD3;--metal:#98A3B0}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--ground:#0D1219;--panel:#141B24;--ink:#E5EAF1;--ink2:#A2AEBD;--line:#27313D;--grid:rgba(200,215,235,.10);--accent:#F09AA2;--on:#0D1219;--c1:#F09AA2;--c2:#6DB4F2;--c3:#F0A848;--c4:#58C9A2;--c5:#A8AEB8;--good:#58C98A;--bad:#F5827B;--sky:#18222E;--land:#2C382E;--far:#223040;--road:#3B434E;--mark:#D9D5C4;--glass:#35506A;--tire:#07090C;--rim:#8B95A1;--metal:#667281}}
+*{box-sizing:border-box}body{background:var(--ground);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;margin:0}main{max-width:1240px;margin:0 auto;padding:18px 16px 28px}
+h1{font-size:25px;line-height:1.2;margin:0}p{margin:4px 0 12px;color:var(--ink2);max-width:100ch}.pre{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--c2);outline-offset:2px}.row{display:grid;grid-template-columns:290px 1fr;gap:14px}@media(max-width:850px){.row{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}label{display:block;margin-bottom:10px;font-size:14px}label output{float:right;font-variant-numeric:tabular-nums;font-weight:600}input[type=range]{width:100%;accent-color:var(--accent)}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}.plots h2{font-size:15px;margin:0 0 4px}canvas{width:100%;height:260px;display:block}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0}.out div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--ink2)}.out b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+#msg{font-weight:600;margin:0 0 4px}.good{color:var(--good)}.bad{color:var(--bad)}.leg{font-size:12.5px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:4px 14px}.leg svg{vertical-align:middle;margin-right:4px}.cv{position:relative}.cv i{position:absolute;pointer-events:none}.cv .l{top:8px;bottom:38px;width:0;border-left:1.5px solid var(--ink2)}.cv .p{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--c1);border:2px solid var(--panel)}
+#ctl{align-self:start}@media(min-width:851px){#ctl{position:sticky;top:12px}}.sc{margin-bottom:12px}.sc h2{font-size:15px;margin:0 0 6px}#scene{border-radius:8px;background:var(--sky)}#rd{margin:8px 0 0;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}#bar label{margin:0;font-size:14px}#bar .time{flex:1 1 220px;display:flex;gap:8px;align-items:center}#bar .time output{float:none;min-width:52px}#bar .time input{flex:1}select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px}select:focus-visible{outline:3px solid var(--c2);outline-offset:2px}</style></head><body><main><h1>PID lane keeping</h1><p>The car should stay in the center of the lane. The front wheels have a small constant offset. The gains are in degrees of wheel angle. The last switch scales all gains with the speed.</p><div class="pre" role="group" aria-label="Presets"></div>
+<div class="row"><section class="card" id="ctl" aria-label="Inputs"></section><section><p id="msg" role="status"></p><div class="card sc"><h2>The car in its lane, seen from above</h2><canvas id="scene" role="img"></canvas><p id="rd"></p><div id="bar"></div></div><div class="out"></div><div class="plots"></div></section></div></main>
+<script>
+const S=[["kp", "Kp", 0, 2, 0.0001, 0.3323, 3, "\u00b0/m"], ["ki", "Ki", 0, 1, 0.0001, 0.0923, 3, "\u00b0/(m s)"], ["kd", "Kd", 0, 2, 0.0001, 0.3877, 3, "\u00b0 s/m"], ["v", "Speed", 5, 45, 1, 30, 0, "m/s"], ["d0", "Steering offset", -1, 1, 0.05, 0.2, 2, "\u00b0"], ["sc", "Gain scheduling (0 or 1)", 0, 1, 1, 0, 0, ""]],PRE=[["PID design", {}], ["PD", {"kp": 0.1846, "kd": 0.2954, "ki": 0}], ["P only", {"ki": 0, "kd": 0, "d0": 0}], ["PD in the city", {"kp": 0.1846, "kd": 0.2954, "ki": 0, "v": 10, "d0": 0}], ["City with scheduling", {"kp": 0.1846, "kd": 0.2954, "ki": 0, "v": 10, "sc": 1, "d0": 0}]];
+function compute(P){const L=2.9,v=P.v,g=v*v/L,q=P.sc?900/v/v:1,r=Math.PI/180,kp=P.kp*r*q,kd=P.kd*r*q,ki=P.ki*r*q,d0=P.d0*r,h=.02,n=2000;
+ const sim=(ki,y0,d0)=>{let x=[y0,0,0];const t=[],Y=[],D=[],dl=x=>-kp*x[0]-kd*x[1]+ki*x[2],f=(t,x)=>[x[1],g*(dl(x)+d0),-x[0]];for(let k=0;k<=n;k++){t.push(k*h);Y.push(x[0]);D.push(dl(x)/r);x=rk4(f,x,k*h,h)}return{t,Y,D}};
+ const a=sim(ki,0,d0),b=sim(0,0,d0),c=sim(ki,1,0),z=kp>0?kd/2*Math.sqrt(g/kp):NaN,st=kp>0&&kd>0&&ki<g*kp*kd,sw=Math.min(...c.Y)<-.1,mx=Math.max(...a.Y.map(Math.abs)),ok=st&&mx<.9,yr=st?null:[-3,3];
+ let j=n;while(j>0&&Math.abs(c.Y[j])<=.1)j--;const ts=j*h; // one verdict for each experiment, the second one with the time until the car stays within 10 cm
+ return{msgs:[[ok,!st?'Not stable.':ok?'The car stays in the lane.':'The car drives onto the line.'],[st&&ts<12,!st?'Not stable.':j===n?'The car does not settle within 40 s.':ts<12?'The car returns to the center in '+ts.toFixed(0)+' s.':sw?'The car swings for '+ts.toFixed(0)+' s before it stays near the center.':'The car needs '+ts.toFixed(0)+' s to return to the center.']],out:[['mx','Largest distance from the center',mx,'m'],['en','Distance after 40 s',a.Y[n],'m'],['z','Damping ratio of the PD part',z,''],['w','Natural frequency of the PD part',Math.sqrt(g*kp),'rad/s']],
+ plots:[{t:'Steering offset begins at time zero',xl:'time (s)',yl:'distance (m)',xr:[0,40],yr,series:[{x:a.t,y:a.Y,n:'your controller',c:1,d:0},{x:b.t,y:b.Y,n:'without I',c:2,d:1},{x:[0,40],y:[.9,.9],n:'line',c:5,d:2}]},{t:'Return from 1 m without offset',xl:'time (s)',yl:'distance (m)',xr:[0,40],yr,series:[{x:c.t,y:c.Y,n:'your controller',c:1,d:0}]},{t:'Front wheel angle against the offset',xl:'time (s)',yl:'angle (deg)',xr:[0,40],yr:st?null:[-2,2],series:[{x:a.t,y:a.D,n:'your controller',c:1,d:0}]}]}}
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function rng(seed){let s=seed;const u=()=>{s=(16807*s)%2147483647;return s/2147483647};return{u,n:()=>{const a=u(),b=u();return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*b)}}}
+function rk4(f,x,t,h){const n=x.length,a=f(t,x),y=(k,c)=>x.map((v,i)=>v+c*k[i]),b=f(t+h/2,y(a,h/2)),c=f(t+h/2,y(b,h/2)),d=f(t+h,y(c,h));return x.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))}
+const cv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),DS=[[],[7,4],[2,3],[9,3,2,3],[4,4]];
+function ticks(a,b,n=5){const r=(b-a)/n,e=Math.pow(10,Math.floor(Math.log10(r))),m=r/e,s=(m<1.5?1:m<3.5?2:m<7.5?5:10)*e,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<1e-9*s?0:+v.toPrecision(8));return o}
+function lticks(a,b){const o=[],m=Math.log10(b/a)>2.2?[1]:[1,2,5];for(let e=Math.floor(Math.log10(a));e<=Math.log10(b);e++)for(const k of m){const v=+(k*10**e).toPrecision(3);if(v>=a*.999&&v<=b*1.001)o.push(v)}return o}
+const cm=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cd=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]},ca=(a,b)=>[a[0]+b[0],a[1]+b[1]],cabs=a=>Math.hypot(a[0],a[1]),carg=a=>Math.atan2(a[1],a[0])*180/Math.PI;
+const pv=(p,w)=>p.reduce((s,c)=>[-s[1]*w+c,s[0]*w],[0,0]),fr=(n,d,w)=>cd(pv(n,w),pv(d,w)),db=x=>20*Math.log10(x),lsp=(a,b,n=500)=>Array.from({length:n+1},(_,i)=>a*(b/a)**(i/n));
+function unw(p){let o=0;return p.map((v,i)=>{if(i){const d=v+o-last_;if(d>180)o-=360*Math.round(d/360);else if(d<-180)o-=360*Math.round(d/360)}return last_=v+o})}let last_=0;
+// Routh criterion, true if all roots of the polynomial (highest power first) have a negative real part
+function routh(p){let a=p.filter((_,i)=>i%2===0),b=p.filter((_,i)=>i%2);if(!(p[0]>0))return false;for(let k=1;k<p.length;k++){if(!(b[0]>0))return false;const q=b[0],c=a.slice(1).map((v,i)=>v-a[0]/q*(b[i+1]||0));a=b;b=c}return true}
+const conv=(a,b)=>{const o=Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>o[i+j]+=x*y));return o};
+function bis(f,a,b){let s=f(a)>0;for(let i=0;i<70;i++){const c=(a+b)/2;(f(c)>0)===s?a=c:b=c}return(a+b)/2}
+function draw(c,p){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.scale(r,r);g.clearRect(0,0,w,h);
+ let xs=[],ys=[];for(const s of p.series){for(const v of s.x)if(isFinite(v))xs.push(v);for(const v of s.y)if(isFinite(v))ys.push(v)}
+ const mm=(a,pad)=>{let lo=1e300,hi=-1e300;for(const v of a){if(v<lo)lo=v;if(v>hi)hi=v}if(hi<=lo){hi=lo+1;lo-=1}const d=(hi-lo)*pad;return[lo-d,hi+d]};
+ const lg=p.lx?Math.log10:v=>v,[xA,xB]=p.xr||mm(xs,0),xa=lg(xA),xb=lg(xB),[ya,yb]=p.yr||mm(ys,.06),L=54,R=10,T=8,Bm=38,X=v=>L+(lg(v)-xa)/(xb-xa)*(w-L-R),Y=v=>h-Bm-(v-ya)/(yb-ya)*(h-T-Bm);
+ g.font='12px system-ui';g.lineWidth=1;g.strokeStyle=cv('--grid');g.fillStyle=cv('--ink2');g.textAlign='center';for(const v of p.tk?p.tk:p.lx?lticks(xA,xB):ticks(xa,xb)){g.beginPath();g.moveTo(X(v),T);g.lineTo(X(v),h-Bm);g.stroke();g.textAlign=X(v)>w-22?'right':'center';g.fillText(v,X(v)>w-22?w-2:X(v),h-Bm+15)}
+ g.textAlign='right';for(const v of ticks(ya,yb)){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-R,Y(v));g.stroke();g.fillText(v,L-6,Y(v)+4)}
+ g.textAlign='center';g.fillText(p.xl,(L+w-R)/2,h-6);g.save();g.translate(12,(h-Bm)/2);g.rotate(-Math.PI/2);g.fillText(p.yl,0,0);g.restore();
+ g.save();g.beginPath();g.rect(L,T,w-L-R,h-T-Bm);g.clip();p.series.forEach((s,i)=>{const k=s.c||i%5+1;g.strokeStyle=g.fillStyle=cv('--c'+k);g.lineWidth=2;g.setLineDash(DS[(s.d??i)%5]);if(s.dots){for(let j=0;j<s.x.length;j++){g.beginPath();g.arc(X(s.x[j]),Y(s.y[j]),s.dots,0,7);g.fill()}return}g.beginPath();let on=0;for(let j=0;j<s.x.length;j++){const u=s.x[j],v=s.y[j];if(!isFinite(v)){on=0;continue}on?g.lineTo(X(u),Y(v)):g.moveTo(X(u),Y(v));on=1}g.stroke()});g.restore();return{X,Y,t:T,b:h-Bm}}
+const SCENE={title:'The car in its lane, seen from above',h:340,range:[-2,40],speeds:[.5,1,2,4],speed:2,cases:['Steering offset at time zero','Return from 1 m'],heads:()=>CASE?[1]:[0,2],
+ pick:P=>P.d0===0?1:P.ki===0||P.v!==30?0:CASE,
+ prep(P,r){const s=r.plots[CASE].series,y=s[0],k=y.x[1],n=y.y.length,g=P.v*P.v/2.9;let d;if(CASE)d={x:y.x,y:y.y.map((q,i)=>{const j=clamp(i,1,n-2);return(y.y[j+1]-2*y.y[j]+y.y[j-1])/k/k/g*180/Math.PI})};else d=r.plots[2].series[0];
+  return{y,d,g:CASE?null:s[1],off:CASE?0:P.d0}},
+ slope(s,t){return(at(s,t+.05)-at(s,Math.max(0,t-.05)))/(t>.05?.1:t+.05)},
+ car(g,x,y,a,wa,col,ghost){g.save();g.translate(x,y);g.rotate(-a);if(ghost)g.globalAlpha=.42;for(const[q,s]of[[40,1],[40,-1],[-40,1],[-40,-1]]){g.save();g.translate(q,s*25);if(q>0)g.rotate(-wa);rr(g,-11,-5,22,10,3);g.fillStyle=K.tire;g.fill();g.restore()}
+  rr(g,-63,-25,126,50,16);g.fillStyle=col;g.fill();poly(g,[[12,-19],[30,-21],[30,21],[12,19]],K.glass);poly(g,[[-44,-18],[-32,-17],[-32,17],[-44,18]],K.glass);disc(g,58,-17,4,K.mark);disc(g,58,17,4,K.mark);g.restore()},
+ draw(g,w,h,T,P,D){const t=Math.max(0,T),y0=D.y.y[0],y=T<0?y0:at(D.y,t),d=T<0?0:at(D.d,t),k=28,yc=h/2+22,X0=w*.42,px=3*P.v,H=1.8*k,Y=v=>yc-clamp(v,-3.6,3.6)*k,S=P.v*T*3;
+  g.fillStyle=K.land;g.fillRect(0,0,w,h);g.fillStyle=K.road;g.fillRect(0,yc-3*H,w,6*H);
+  for(const q of[-3,3])seg(g,0,yc+q*H,w,yc+q*H,K.mark,3);for(let x=-((S%72)+72)%72;x<w;x+=72)for(const q of[-1,1])seg(g,x,yc+q*H,x+28,yc+q*H,K.mark,4);
+  seg(g,0,yc,w,yc,K.metal,1,[3,6]);
+  // path: past solid, next seconds dotted
+  const path=(s,col,a,b,ds)=>{g.save();g.setLineDash(ds);g.beginPath();let on=0;for(let q=a;q<=b;q+=.05){const v=q<0?s.y[0]:at(s,q),x=X0+(q-T)*px;on?g.lineTo(x,Y(v)):g.moveTo(x,Y(v));on=1}g.strokeStyle=col;g.lineWidth=3;g.stroke();g.restore()};
+  const a=T-X0/px,b=Math.min(40,T+(w-X0)/px);
+  if(D.g){const q=T<0?0:at(D.g,t);path(D.g,K.mark,a,T,[]);this.car(g,X0,Y(q),T<0?0:clamp(5*this.slope(D.g,t)/P.v,-.7,.7),0,K.c2,1)}
+  path(D.y,K.c3,a,T,[]);path(D.y,K.c3,T,b,[2,7]);
+  const yaw=T<0?0:clamp(5*this.slope(D.y,t)/P.v,-.7,.7),wh=clamp((d+(T>=0?D.off:0))*20*Math.PI/180,-.7,.7);this.car(g,X0,Y(y),yaw,wh,K.c1);
+  const out=Math.abs(y)>.9;if(out)seg(g,0,yc-Math.sign(y)*H,w,yc-Math.sign(y)*H,K.bad,5);
+  rr(g,10,10,Math.min(360,w-20),46,8);g.fillStyle=K.panel;g.fill();txt(g,out?'The car is on the line':'The car is inside the lane',20,29,out?K.bad:K.good,'left','600 14px');txt(g,D.g?'Light car: without I. Orange: path of your car':'Orange: path of your car',20,47,K.ink2,'left','12px');
+  // steering wheel
+  if(w>540){const q=[w-52,54];rr(g,w-176,10,166,88,8);g.fillStyle=K.panel;g.fill();g.save();g.translate(...q);g.rotate(-clamp(d*60*Math.PI/180,-2.6,2.6));disc(g,0,0,31,null,K.ink,6);seg(g,-28,0,28,0,K.ink,6);seg(g,0,0,0,28,K.ink,6);disc(g,0,-31,4,K.c1);g.restore();txt(g,'controller',q[0]-50,40,K.ink2,'right','12px');txt(g,fmt(d,2)+'\u00b0',q[0]-50,58,K.ink,'right','600 14px')}
+  txt(g,'Angles are enlarged, the length of the road is shortened',w-10,h-9,K.mark,'right','12px')},
+ read(T,P,D){const t=Math.max(0,T);return'Distance from the center '+fmt(T<0?D.y.y[0]:at(D.y,t),2)+' m (the line is at 0.9 m), wheel angle of the controller '+fmt(T<0?0:at(D.d,t),2)+'\u00b0'+(D.off?', steering offset '+fmt(T<0?0:D.off,2)+'\u00b0':'')+'.'}};
+// Animated picture of a dashboard. A file scene_NAME.js defines SCENE and exkit.dash puts both into the page.
+//   title, h        heading and height of the picture
+//   range [a,b]     time of the simulation. Leave it out for a steady oscillation
+//   speeds, speed   choices of the playback speed and the first one
+//   sliders         extra sliders, same format as in dash(). A ninth entry 'log' makes the slider logarithmic
+//   cases           names of the experiments, the chosen one is CASE
+//   pick(P)         experiment that a preset should show
+//   heads()         numbers of the plots that show the present time
+//   prep(P,r)       values for the picture, computed once for each setting. r is the result of compute(P)
+//   marks(P,r,D)    extra series for the plots, [[plot number, series], ...]
+//   draw(g,w,h,T,P,D)   picture at the time T,   read(T,P,D)   text under the picture
+let CASE=0,T=SCENE.range?SCENE.range[0]:0,D={},K={},play=!matchMedia('(prefers-reduced-motion: reduce)').matches,rate=SCENE.speed||1,maps=[],hold=0,tp=0,FS=0; // FS is the simulated time between two pictures
+const TAU=2*Math.PI;
+for(const s of SCENE.sliders||[])S.push(s);
+function at(s,t){const h=s.x[1]-s.x[0],u=clamp((t-s.x[0])/h,0,s.x.length-1),i=Math.min(s.x.length-2,Math.floor(u));return s.y[i]+(u-i)*(s.y[i+1]-s.y[i])}
+function integ(x,y){const o=[0];for(let i=1;i<x.length;i++)o.push(o[i-1]+(y[i]+y[i-1])/2*(x[i]-x[i-1]));return{x,y:o}}
+const fmt=(v,n=1)=>isFinite(v)?(Math.abs(v)>=1e4?'very large':(Math.abs(v)<.5*10**-n?0:v).toFixed(n)):'none';
+function rr(g,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function poly(g,p,fill,stroke,lw=1.5){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));if(fill){g.closePath();g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function seg(g,x,y,u,v,col,lw=2,ds=[]){g.save();g.setLineDash(ds);g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();g.restore()}
+function disc(g,x,y,r,fill,stroke,lw=2){g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function txt(g,s,x,y,col=K.ink,al='left',f='13px'){g.font=f+' system-ui,"Segoe UI",Roboto,sans-serif';g.textAlign=al;g.fillStyle=col;g.fillText(s,x,y)}
+function arrow(g,x,y,u,v,col,lw=4){const d=Math.hypot(u-x,v-y);if(d<2)return;const a=Math.atan2(v-y,u-x),b=Math.min(11,d);g.save();g.lineCap='butt';seg(g,x,y,u-b*.8*Math.cos(a),v-b*.8*Math.sin(a),col,lw);poly(g,[[u,v],[u-b*Math.cos(a-.45),v-b*Math.sin(a-.45)],[u-b*Math.cos(a+.45),v-b*Math.sin(a+.45)]],col);g.restore()}
+function coil(g,x,y1,y2,r,n,col,lw=2.5){const p=[[x,y1]],d=(y2-y1)/(n+1);for(let i=0;i<n;i++)p.push([x+(i%2?-r:r),y1+d*(i+.5+.5*(i>0))]);p.push([x,y2]);poly(g,p,null,col,lw)}
+// the last seconds of some signals. list: [name, function of time, color number, dash number]
+function scope(g,x,y,w,h,t,win,amp,list,title){g.save();rr(g,x,y,w,h,8);g.fillStyle=K.panel;g.fill();g.strokeStyle=K.line;g.lineWidth=1;g.stroke();const top=y+22+16*Math.ceil(list.length/2),m=(top+y+h-6)/2,s=(y+h-10-top)/2/amp;txt(g,title,x+10,y+17,K.ink2,'left','12px');
+ list.forEach(([n,,c,d],i)=>{const u=x+10+(i%2)*(w/2-4),v=y+34+16*Math.floor(i/2);seg(g,u,v-4,u+18,v-4,K['c'+c],2.5,DS[d]);txt(g,n,u+23,v,K.ink,'left','12px')});
+ seg(g,x+8,m,x+w-8,m,K.line,1);rr(g,x+1,top,w-2,y+h-top-2,4);g.clip();
+ for(const[,f,c,d]of list){g.beginPath();for(let i=0;i<=120;i++){const u=x+8+(w-22)*i/120,v=m-s*f(t-win*(1-i/120));i?g.lineTo(u,v):g.moveTo(u,v)}g.strokeStyle=K['c'+c];g.lineWidth=2.2;g.setLineDash(DS[d]);g.stroke();g.setLineDash([]);disc(g,x+w-14,m-s*f(t),4,K['c'+c])}g.restore()}
+function carSide(g,x,y,a,s,col,rot,ghost){g.save();g.translate(x,y);g.rotate(-a);g.scale(s,s);if(ghost)g.globalAlpha=.4;
+ g.beginPath();g.moveTo(-42,-10);g.lineTo(-42,-24);g.quadraticCurveTo(-40,-29,-32,-30);g.lineTo(-20,-43);g.quadraticCurveTo(-17,-46,-12,-46);g.lineTo(8,-46);g.quadraticCurveTo(13,-46,17,-42);g.lineTo(27,-31);g.lineTo(38,-28);g.quadraticCurveTo(44,-26,44,-20);g.lineTo(44,-10);g.closePath();g.fillStyle=col;g.fill();
+ poly(g,[[-25,-31],[-16,-41],[-4,-41],[-4,-31]],K.glass);poly(g,[[0,-31],[0,-41],[9,-41],[19,-31]],K.glass);
+ for(const q of[-26,26]){disc(g,q,-9,10,K.tire);disc(g,q,-9,5,K.rim);seg(g,q-5*Math.cos(rot),-9-5*Math.sin(rot),q+5*Math.cos(rot),-9+5*Math.sin(rot),K.tire,2)}g.restore()}
+function colors(){for(const k of['ink','ink2','line','panel','accent','good','bad','c1','c2','c3','c4','c5','sky','land','far','road','mark','glass','tire','rim','metal'])K[k]=cv('--'+k)}
+function paint(){const c=$('#scene'),r=devicePixelRatio||1,w=c.clientWidth,h=SCENE.h,W=Math.round(w*r),H=Math.round(h*r);if(!w)return;if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);g.lineJoin='round';SCENE.draw(g,w,h,T,P,D);$('#rd').textContent=SCENE.read(T,P,D);
+ if(SCENE.range){$('#tm').value=T;$('#tmo').textContent=fmt(T,SCENE.range[1]<5?2:1)+' s';const on=SCENE.heads?SCENE.heads():[];document.querySelectorAll('.plots .cv').forEach((d,i)=>{const m=maps[i],s=last.plots[i].series[0],l=d.children[1],p=d.children[2],ok=on.includes(i)&&T>=s.x[0];l.hidden=p.hidden=!ok;if(!ok)return;const x=m.X(T),y=m.Y(at(s,T));l.style.left=x+'px';p.style.left=x+'px';p.style.top=clamp(y,m.t,m.b)+'px'})}}
+function fresh(r){colors();D=SCENE.prep?SCENE.prep(P,r):{}}
+function seek(t){T=t;hold=0;paint()}
+function setPlay(v){play=v;$('#pp').textContent=v?'Pause':'Play';tp=0;if(v)requestAnimationFrame(tick)}
+let busy=false;
+function tick(n){if(!play){busy=false;return}if(busy===n)return;busy=n;const d=tp?Math.min(.06,(n-tp)/1000):0;tp=n;if(SCENE.range&&T>=SCENE.range[1]){hold+=d;if(hold>1.5){T=SCENE.range[0];hold=0}}else{FS=d*rate;T+=FS;if(SCENE.range)T=Math.min(T,SCENE.range[1])}paint();requestAnimationFrame(tick)}
+function setCase(i){if(i===CASE)return;CASE=i;document.querySelectorAll('.cs').forEach((q,j)=>q.setAttribute('aria-pressed',i===j));show()}
+function bar(){const b=$('#bar'),mk=(t,f)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.addEventListener('click',()=>f(e));b.append(e);return e};
+ (SCENE.cases||[]).forEach((n,i)=>{const e=mk(n,()=>{setCase(i);seek(SCENE.range[0])});e.className='cs';e.setAttribute('aria-pressed',!i)});
+ mk('',()=>setPlay(!play)).id='pp';if(SCENE.range)mk('Restart',()=>{seek(SCENE.range[0]);if(!play)setPlay(true)});
+ const l=document.createElement('label'),s=document.createElement('select');l.textContent='Speed ';for(const v of SCENE.speeds||[.5,1,2]){const o=document.createElement('option');o.value=v;o.textContent=v+'x';o.selected=v===rate;s.append(o)}s.addEventListener('change',()=>rate=+s.value);l.append(s);b.append(l);
+ if(SCENE.range){const q=document.createElement('label');q.className='time';q.innerHTML='Time <output id="tmo"></output><input type="range" id="tm">';b.append(q);const e=$('#tm');e.min=SCENE.range[0];e.max=SCENE.range[1];e.step=(SCENE.range[1]-SCENE.range[0])/1000;e.addEventListener('input',()=>{if(play)setPlay(false);seek(+e.value)})}
+ $('#scene').style.height=SCENE.h+'px';$('#scene').setAttribute('aria-label',SCENE.title+'. The text below the picture gives the present values.')}
+const SC=true,P={},$=q=>document.querySelector(q);let last;
+function show(){for(const s of S){const e=$('#i_'+s[0]);P[s[0]]=s[8]?10**e.value:+e.value;$('#o_'+s[0]).textContent=P[s[0]].toFixed(s[6]??0)+(s[7]?' '+s[7]:'')}
+ const r=last=compute(P);if(r.msgs)r.msg=r.msgs[CASE];if(SC){fresh(r);if(SCENE.marks)for(const[i,q]of SCENE.marks(P,r,D))r.plots[i].series.push(q)}$('#msg').textContent=r.msg[1];$('#msg').className=r.msg[0]?'good':'bad';$('.out').innerHTML='';for(const[k,l,v,u]of r.out){const d=document.createElement('div'),b=document.createElement('b');d.dataset.k=k;d.dataset.v=v;d.textContent=l;b.textContent=(typeof v==='number'?(isFinite(v)?(Math.abs(v)<5e-4?0:+v.toPrecision(4)):'none'):v)+(u&&isFinite(v)?' '+u:'');d.append(b);$('.out').append(d)}
+ const bx=$('.plots');if(bx.children.length!==r.plots.length){bx.innerHTML='';r.plots.forEach(()=>{const d=document.createElement('div');d.className='card';d.innerHTML='<h2></h2><div class="cv"><canvas role="img"></canvas><i class="l" hidden></i><i class="p" hidden></i></div><div class="leg"></div>';bx.append(d)})}
+ r.plots.forEach((p,i)=>{const d=bx.children[i];d.querySelector('h2').textContent=p.t;d.querySelector('canvas').setAttribute('aria-label',p.t+'. '+p.yl+' against '+p.xl+'. Curves '+p.series.map(s=>s.n).filter(Boolean).join(', '));const l=d.querySelector('.leg');l.innerHTML='';p.series.forEach((s,j)=>{if(!s.n)return;const e=document.createElement('span'),k=s.c||j%5+1;e.innerHTML='<svg width="26" height="8" aria-hidden="true">'+(s.dots?`<circle cx="13" cy="4" r="3" fill="var(--c${k})"/>`:`<line x1="0" y1="4" x2="26" y2="4" stroke="var(--c${k})" stroke-width="2" stroke-dasharray="${DS[(s.d??j)%5].join(' ')}"/>`)+'</svg>';e.append(s.n);l.append(e)});const q=draw(d.querySelector('canvas'),p);if(SC)maps[i]=q});if(SC)paint()}
+function set(v,b){for(const s of S)$('#i_'+s[0]).value=v[s[0]]??s[5];document.querySelectorAll('.pre button').forEach(q=>q.setAttribute('aria-pressed',q===b));show()}
+for(const s of S){const l=document.createElement('label');l.innerHTML=`<span></span><output id="o_${s[0]}"></output><input type="range" id="i_${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}">`;l.firstChild.textContent=s[1];l.htmlFor='i_'+s[0];$('#ctl').append(l);l.querySelector('input').addEventListener('input',()=>{document.querySelectorAll('.pre button').forEach(q=>q.setAttribute('aria-pressed',false));show()})}
+PRE.forEach(([n,v])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.addEventListener('click',()=>{set(v,b);if(SC){if(SCENE.pick)setCase(SCENE.pick(P));if(SCENE.range)seek(SCENE.range[0])}});$('.pre').append(b)});
+let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(show,120)});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',show);
+if(SC)bar();set(PRE[0][1],$('.pre button'));if(SC)setPlay(play);
+</script></body></html>

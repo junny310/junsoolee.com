@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Star Wobble Lab</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E; --on-accent:#FFFFFF;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --on-accent:#141B24;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --on-accent:#141B24;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-width:100%;background:var(--space)}
+canvas{display:block;width:100%;height:100%;touch-action:auto;cursor:grab}
+canvas:active{cursor:grabbing}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 12px var(--body);background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer}
+.timebar input[type=range]{flex:1;accent-color:var(--accent)}
+.timebar output{font:12px var(--mono);min-width:92px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 12px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;background:var(--soft);padding:3px;border-radius:8px}
+.tabs button{flex:1;font:600 13px var(--body);border:0;background:transparent;color:var(--ink2);padding:6px 4px;border-radius:6px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .field{grid-template-columns:1fr;margin:0}
+.switch{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-weight:500}
+.switch input{accent-color:var(--accent);width:16px;height:16px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-bottom:10px}
+.seg button{flex:1;font:500 13px var(--body);padding:6px;border:0;background:var(--panel);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.run{width:100%;font:600 14px var(--body);padding:9px;border-radius:8px;border:0;background:var(--ink);color:var(--panel);cursor:pointer;margin-top:4px}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+.rvbox{position:relative;height:190px;border-top:1px solid var(--line);background:var(--space)}
+canvas{cursor:default!important}
+.nw{white-space:nowrap}
+.readouts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.legend{left:10px;right:auto;top:10px;bottom:auto}
+@media (max-width:560px){.canvasbox{aspect-ratio:1/1.5}.legend{display:none}}
+@media (max-width:560px){.readouts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.seg button:focus-visible{outline-offset:-2px}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Star Wobble Lab: the Sun and Jupiter</h1>
+    <p class="sub">Two-body problem in the inertial frame. A star and one planet both circle their common barycenter G. The star's small circle is what a radial-velocity (RV) planet search measures.</p>
+  </div>
+  <div class="units"><span class="nw">μ☉ = 1.32712×10¹¹ km³/s²</span> · <span class="nw">1 AU = 149,597,871 km</span><br><span class="nw">R☉ = 696,000 km</span> · <span class="nw">M<sub>J</sub> = 317.9 M<sub>E</sub></span> · <span class="nw">circular orbits</span></div>
+</header>
+
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Examples</span>
+  <button id="p-jup" data-p="jup" aria-pressed="true">Sun + Jupiter</button>
+  <button id="p-sat" data-p="sat" aria-pressed="false">Sun + Saturn</button>
+  <button id="p-ear" data-p="ear" aria-pressed="false">Sun + Earth</button>
+  <button id="p-peg" data-p="peg" aria-pressed="false">51 Pegasi b</button>
+</div>
+
+<div class="main">
+  <section class="stage" aria-label="Star and planet about the barycenter">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Animation: the planet's orbit and the star's orbit about the barycenter, with a zoomed inset of the stellar disk drawn to scale."></canvas>
+      <div class="legend" id="legend">inertial frame · barycenter at +</div>
+    </div>
+    <div class="rvbox">
+      <canvas id="rv" role="img" aria-label="Radial-velocity curve of the star seen by an observer, over one orbital period."></canvas>
+    </div>
+    <div class="timebar">
+      <button id="play" aria-pressed="false">Play</button>
+      <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Orbital phase">
+      <output id="tnow" for="scrub" aria-live="off">0.00 yr</output>
+    </div>
+    <div class="readouts" aria-live="polite">
+      <div class="ro"><div class="k">Barycenter from star</div><div class="v" id="r-rg">—</div><div class="n">distance of G from the star's center</div></div>
+      <div class="ro"><div class="k">In star radii</div><div class="v" id="r-rgR">—</div><div class="n" id="r-rgRn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Star speed</div><div class="v" id="r-vs">—</div><div class="n">speed about G</div></div>
+      <div class="ro"><div class="k">Observed RV amplitude K</div><div class="v" id="r-K">—</div><div class="n" id="r-Kn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Period</div><div class="v" id="r-T">—</div><div class="n" id="r-Tn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Planet speed</div><div class="v" id="r-vp">—</div><div class="n" id="r-vpn">&nbsp;</div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Planet</h2>
+      <div class="seg" role="group" aria-label="Planet mass unit">
+        <button id="u-j" aria-pressed="true">Jupiter masses</button>
+        <button id="u-e" aria-pressed="false">Earth masses</button>
+      </div>
+      <div class="field"><label for="mp" id="mp-lab">Planet mass (M<sub>J</sub>)</label><input type="number" id="mp-n" step="any" aria-labelledby="mp-lab"><input type="range" id="mp" min="0" max="1000" step="1" aria-labelledby="mp-lab"><div class="hint" id="mp-hint">&nbsp;</div></div>
+      <div class="field"><label for="a" id="a-lab">Orbital distance a (AU)</label><input type="number" id="a-n" step="any" min="0.01" max="50" aria-labelledby="a-lab"><input type="range" id="a" min="0" max="1000" step="1" aria-labelledby="a-lab"><div class="hint">Log scale, 0.01–50 AU. Circular orbit of radius a (star–planet separation).</div></div>
+    </div>
+    <div class="card">
+      <h2>Star</h2>
+      <div class="field"><label for="ms" id="ms-lab">Star mass (M☉)</label><input type="number" id="ms-n" step="0.01" min="0.1" max="3" aria-labelledby="ms-lab"><input type="range" id="ms" min="0.1" max="3" step="0.01" aria-labelledby="ms-lab"></div>
+      <div class="field"><label for="rs" id="rs-lab">Star radius (R☉)</label><input type="number" id="rs-n" step="0.01" min="0.1" max="3" aria-labelledby="rs-lab"><input type="range" id="rs" min="0.1" max="3" step="0.01" aria-labelledby="rs-lab"><div class="hint">Only used for the “in star radii” readout and the inset disk.</div></div>
+      <div class="field"><label for="inc" id="inc-lab">Orbit inclination i (deg)</label><input type="number" id="inc-n" step="1" min="0" max="90" aria-labelledby="inc-lab"><input type="range" id="inc" min="0" max="90" step="1" aria-labelledby="inc-lab"><div class="hint">90° = observer in the orbital plane (edge-on). The observer sees K = v★ sin i.</div></div>
+    </div>
+    <div class="card">
+      <h2>What to notice</h2>
+      <p class="note">G never accelerates, so both bodies circle it with the same period: the star on a circle of radius a·m<sub>p</sub>/(m★+m<sub>p</sub>). For Jupiter that circle is just larger than the Sun itself, and the Sun moves at only 12.46 m/s. Earth moves the Sun by 9 cm/s, far below the dashed ±1 m/s lines (a representative instrument precision) on the RV plot. A giant planet very close to its star (51 Peg b) gives a big, fast signal, which is why it was the first planet found around a Sun-like star.</p>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: two point masses, Newtonian gravity, circular relative orbit (Jupiter's real e ≈ 0.049), no other planets. Relative speed v = √(G(m★+m<sub>p</sub>)/a), star speed v★ = v·m<sub>p</sub>/(m★+m<sub>p</sub>), T = 2π√(a³/(G(m★+m<sub>p</sub>))). Mass ratios: m☉/m<sub>J</sub> = 1047.35, m☉/m<sub>Saturn</sub> = 3497.9, m☉/m<sub>E</sub> = 332,946 (approximate). 51 Peg b values (m sin i ≈ 0.47 M<sub>J</sub>, M★ ≈ 1.10 M☉, R★ ≈ 1.15 R☉, a from Kepler III with P = 4.23 d) are approximate. The ~1 m/s line is a representative spectrograph precision. Companion to the AESP 420 lectures of 10/20–10/22 (two-body problem).</p>
+</div>
+
+<script>
+(()=>{
+// ---------------- constants (course values)
+const MU_SUN=1.32712e11, AU=149597871, RSUN=696000, YR=365.25*86400, DAY=86400;
+const SUN_JUP=1047.35, SUN_SAT=3497.9, SUN_EAR=332946, ME_PER_MJ=SUN_EAR/SUN_JUP;
+// planet mass is stored in solar masses; star mass in solar masses
+const PRE={
+  jup:{mp:1/SUN_JUP, a:5.204, ms:1.00, rs:1.00, inc:90, unit:'j'},
+  sat:{mp:1/SUN_SAT, a:9.537, ms:1.00, rs:1.00, inc:90, unit:'j'},
+  ear:{mp:1/SUN_EAR, a:1.000, ms:1.00, rs:1.00, inc:90, unit:'e'},
+  peg:{mp:0.47/SUN_JUP, a:Math.cbrt(MU_SUN*(1.10+0.47/SUN_JUP)*(4.23*DAY/(2*Math.PI))**2)/AU, ms:1.10, rs:1.15, inc:90, unit:'j'}   // a from Kepler III, P = 4.23 d
+};
+const st=Object.assign({},PRE.jup); let phase=0, playing=false, lastT=0;
+const $=id=>document.getElementById(id);
+// model: two-body, circular
+function model(){
+  const muS=MU_SUN*st.ms, muP=MU_SUN*st.mp, mu=muS+muP, a=st.a*AU, f=muP/mu;
+  const v=Math.sqrt(mu/a);           // relative speed, km/s
+  return {a, f, rg:f*a, rp:(1-f)*a, v, vs:f*v*1000, vp:(1-f)*v, T:2*Math.PI*Math.sqrt(a**3/mu), Rs:st.rs*RSUN,
+          K:f*v*1000*Math.sin(st.inc*Math.PI/180)};
+}
+// ---------------- formatting (4 significant figures)
+function sig(x,n=4){ if(x===0) return '0'; const d=Math.max(0,n-1-Math.floor(Math.log10(Math.abs(x))));
+  const r=+x.toFixed(d); return d>0? r.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}) : (+x.toPrecision(n)).toLocaleString('en-US'); }
+function per(T){ return T>0.1*YR? sig(T/YR)+' yr' : sig(T/DAY)+' d'; }
+// ---------------- log sliders
+const LOG={mp:[1e-7,0.03], a:[0.01,50]};    // planet mass range in M_sun (0.033 M_E .. 31 M_J)
+const toS=(k,v)=>Math.round(1000*Math.log(v/LOG[k][0])/Math.log(LOG[k][1]/LOG[k][0]));
+const fromS=(k,s)=>LOG[k][0]*Math.pow(LOG[k][1]/LOG[k][0],s/1000);
+function unitFactor(){ return st.unit==='j'? SUN_JUP : SUN_JUP*ME_PER_MJ; }   // M_sun -> shown unit
+function sync(){
+  $('mp').value=toS('mp',st.mp); $('mp-n').value=+(st.mp*unitFactor()).toPrecision(4);
+  $('mp-lab').innerHTML= st.unit==='j'? 'Planet mass (M<sub>J</sub>)':'Planet mass (M<sub>E</sub>)';
+  $('mp-hint').textContent= st.unit==='j'? `= ${sig(st.mp*SUN_JUP*ME_PER_MJ)} Earth masses` : `= ${sig(st.mp*SUN_JUP)} Jupiter masses`;
+  $('a').value=toS('a',st.a); $('a-n').value=+st.a.toPrecision(4);
+  $('ms').value=st.ms; $('ms-n').value=st.ms.toFixed(2); $('rs').value=st.rs; $('rs-n').value=st.rs.toFixed(2);
+  $('inc').value=st.inc; $('inc-n').value=st.inc;
+  $('u-j').setAttribute('aria-pressed',st.unit==='j'); $('u-e').setAttribute('aria-pressed',st.unit==='e');
+}
+function clearPreset(){ document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false')); }
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+$('mp').addEventListener('input',e=>{st.mp=fromS('mp',+e.target.value); clearPreset(); sync(); update();});
+$('mp-n').addEventListener('change',e=>{const v=+e.target.value; if(v>0){st.mp=clamp(v/unitFactor(),LOG.mp[0],LOG.mp[1]);} clearPreset(); sync(); update();});
+$('a').addEventListener('input',e=>{st.a=fromS('a',+e.target.value); clearPreset(); sync(); update();});
+$('a-n').addEventListener('change',e=>{const v=+e.target.value; if(v>0) st.a=clamp(v,LOG.a[0],LOG.a[1]); clearPreset(); sync(); update();});
+[['ms',0.1,3],['rs',0.1,3],['inc',0,90]].forEach(([k,lo,hi])=>{
+  $(k).addEventListener('input',e=>{st[k]=+e.target.value; clearPreset(); sync(); update();});
+  $(k+'-n').addEventListener('change',e=>{const s=e.target.value.trim(), v=+s; if(s!=='' && isFinite(v)) st[k]=clamp(v,lo,hi); clearPreset(); sync(); update();});
+});
+$('u-j').onclick=()=>{st.unit='j'; sync();}; $('u-e').onclick=()=>{st.unit='e'; sync();};
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{ Object.assign(st,PRE[b.dataset.p]);
+  document.querySelectorAll('.presets button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false')); sync(); update(); setPhase(0); });
+// ---------------- readouts
+function update(){
+  const m=model();
+  $('r-rg').textContent=sig(m.rg)+' km';
+  $('r-rgR').textContent=sig(m.rg/m.Rs)+' R★';
+  $('r-rgRn').innerHTML= m.a<=m.Rs? '<span class="pill bad">unphysical: planet inside the star</span>' : m.rg>m.Rs? '<span class="pill warn">G outside the star</span>' : '<span class="pill neutral">G inside the star</span>';
+  $('r-vs').textContent=sig(m.vs)+' m/s';
+  $('r-K').textContent=sig(m.K)+' m/s';
+  $('r-Kn').textContent= st.inc===90? 'edge-on: K = v★' : `K = v★ sin ${st.inc}°`;
+  $('r-T').textContent=per(m.T); $('r-Tn').textContent=sig(m.T/DAY)+' days';
+  $('r-vp').textContent=sig(m.vp)+' km/s'; $('r-vpn').innerHTML=`m★/m<sub>p</sub> = ${sig(st.ms/st.mp)}`;
+  setPhase(phase);   // refreshes the scrub bar and the time readout (T depends on a and the masses) and redraws
+}
+// ---------------- drawing
+const cv=$('cv'), ctx=cv.getContext('2d'), rv=$('rv'), rtx=rv.getContext('2d');
+let W=0,H=0,RW=0,RH=0,DPR=1;
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function resize(){ DPR=window.devicePixelRatio||1; let r=cv.getBoundingClientRect(); W=r.width; H=r.height; cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  r=rv.getBoundingClientRect(); RW=r.width; RH=r.height; rv.width=Math.round(RW*DPR); rv.height=Math.round(RH*DPR); draw(); }
+function cross(c,x,y,s,col){ c.strokeStyle=col; c.lineWidth=2; c.beginPath(); c.moveTo(x-s,y); c.lineTo(x+s,y); c.moveTo(x,y-s); c.lineTo(x,y+s); c.stroke(); }
+function draw(){
+  if(!W) return; const m=model(), th=2*Math.PI*phase, ink=css('--ink'), ink2=css('--ink2'), star=css('--accent'), pl=css('--earth'), line=css('--line');
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  ctx.font='12px '+css('--body');
+  // ---- main view: whole system to scale, barycenter at the centre-left
+  // on narrow screens the orbit goes below the zoom inset (inset at the top right, iw x iw) so the two never overlap
+  const narrow=W<560, iwN=Math.min(W*0.46,260), top=10+iwN+10, bot=H-42;
+  const cx=narrow?W*0.5:W*0.36, cy=narrow?(top+bot)/2:H*0.55, S=(narrow?Math.min(W*0.42,(bot-top)/2):Math.min(W*0.30,H*0.40))/m.rp;   // px per km
+  ctx.strokeStyle=pl; ctx.globalAlpha=0.45; ctx.lineWidth=1.2; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.arc(cx,cy,m.rp*S,0,7); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha=1;
+  const px=cx+m.rp*S*Math.cos(th), py=cy-m.rp*S*Math.sin(th), sx=cx-m.rg*S*Math.cos(th), sy=cy+m.rg*S*Math.sin(th);
+  const rpx=Math.max(6,m.Rs*S); ctx.fillStyle=star; ctx.beginPath(); ctx.arc(sx,sy,rpx,0,7); ctx.fill();
+  ctx.fillStyle=pl; ctx.beginPath(); ctx.arc(px,py,4.5,0,7); ctx.fill();
+  cross(ctx,cx,cy,6,ink);
+  ctx.fillStyle=ink2; ctx.textAlign='left'; ctx.fillText('planet',px+8,py-6);
+  ctx.fillText(m.Rs*S>6?'star (to scale)':'star (dot enlarged)',cx+rpx*0.7+6,cy+rpx*0.7+14);
+  // observer arrow at the bottom (line of sight along -y)
+  ctx.strokeStyle=ink2; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(cx,H-34); ctx.lineTo(cx,H-12); ctx.moveTo(cx-5,H-18); ctx.lineTo(cx,H-12); ctx.lineTo(cx+5,H-18); ctx.stroke();
+  ctx.textAlign='left'; ctx.fillText('to observer',cx+9,H-16);
+  // scale bar: 1 AU (or 0.01 AU)
+  const bar=m.rp>2*AU? AU : m.rp>0.2*AU? 0.1*AU : 0.01*AU, bl=bar*S;
+  ctx.strokeStyle=ink; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(12,H-14); ctx.lineTo(12+bl,H-14); ctx.stroke();
+  ctx.fillStyle=ink2; ctx.fillText((bar/AU)+' AU',12,H-20);
+  // ---- inset: star's neighbourhood to scale
+  const iw=Math.min(W*(narrow?0.46:0.44),260), ih=iw, ix=W-iw-10, iy=10;
+  ctx.fillStyle=css('--panel'); ctx.strokeStyle=line; ctx.lineWidth=1; ctx.fillRect(ix,iy,iw,ih); ctx.strokeRect(ix+0.5,iy+0.5,iw-1,ih-1);
+  const ext=Math.max(m.Rs,m.rg)+Math.max(m.Rs,m.rg*0.25), s2=(iw/2-12)/ext, icx=ix+iw/2, icy=iy+ih/2;
+  ctx.save(); ctx.beginPath(); ctx.rect(ix,iy,iw,ih); ctx.clip();
+  const scx=icx-m.rg*s2*Math.cos(th), scy=icy+m.rg*s2*Math.sin(th);
+  ctx.fillStyle=star; ctx.globalAlpha=0.28; ctx.beginPath(); ctx.arc(scx,scy,m.Rs*s2,0,7); ctx.fill(); ctx.globalAlpha=1;
+  ctx.strokeStyle=star; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(scx,scy,m.Rs*s2,0,7); ctx.stroke();
+  ctx.strokeStyle=ink; ctx.lineWidth=1.3; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.arc(icx,icy,Math.max(0.5,m.rg*s2),0,7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle=ink; ctx.beginPath(); ctx.arc(scx,scy,2.5,0,7); ctx.fill();
+  cross(ctx,icx,icy,5,css('--lp'));
+  // direction to the planet
+  ctx.strokeStyle=pl; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(icx,icy); ctx.lineTo(icx+(iw*0.46)*Math.cos(th),icy-(iw*0.46)*Math.sin(th)); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle=ink; ctx.font='600 11px '+css('--display'); ctx.textAlign='left';
+  ctx.fillText(iw<230?'ZOOM: STAR TO SCALE':'ZOOM: STAR DISK TO SCALE', ix+8, iy+15);
+  ctx.font='11px '+css('--body'); ctx.fillStyle=ink2;
+  if(iw<230){ ctx.fillText('dashed = path of center', ix+8, iy+ih-22); ctx.fillText('+ = barycenter G', ix+8, iy+ih-8); }
+  else { ctx.fillText('disk = star · dashed = path of its center', ix+8, iy+ih-22); ctx.fillText('red + = barycenter · blue = toward planet', ix+8, iy+ih-8); }
+  // ---- RV curve
+  drawRV(m);
+}
+function drawRV(m){
+  if(!RW) return; const c=rtx; c.setTransform(DPR,0,0,DPR,0,0); c.clearRect(0,0,RW,RH);
+  const L=52,R=12,T=18,B=26, w=RW-L-R, h=RH-T-B, ink=css('--ink'), ink2=css('--ink2');
+  const ymax=Math.max(m.K,1)*1.3, X=f=>L+f*w, Y=v=>T+h/2-v/ymax*h/2;
+  c.font='11px '+css('--mono'); c.fillStyle=ink2; c.strokeStyle=css('--line'); c.lineWidth=1;
+  c.beginPath(); c.moveTo(L,T); c.lineTo(L,T+h); c.lineTo(L+w,T+h); c.moveTo(L,Y(0)); c.lineTo(L+w,Y(0)); c.stroke();
+  // representative instrument precision band
+  c.strokeStyle=ink2; c.setLineDash([5,4]); c.beginPath(); c.moveTo(L,Y(1)); c.lineTo(L+w,Y(1)); c.moveTo(L,Y(-1)); c.lineTo(L+w,Y(-1)); c.stroke(); c.setLineDash([]);
+  c.textAlign='right'; c.fillText('+'+sig(ymax/1.3,3),L-4,Y(ymax/1.3)+4); c.fillText('0',L-4,Y(0)+4); c.fillText('−'+sig(ymax/1.3,3),L-4,Y(-ymax/1.3)+4);
+  c.textAlign='left'; c.fillText(RW<560?'dashed: ±1 m/s':'dashed: ±1 m/s (representative precision)',L,T+h+18);
+  c.font='600 11px '+css('--display'); c.fillText(RW<560?'STAR RADIAL VELOCITY':'LINE-OF-SIGHT VELOCITY OF THE STAR (m/s), + = RECEDING',L,12);
+  c.font='11px '+css('--body'); c.textAlign='right'; c.fillText('one period = '+per(m.T),L+w,T+h+18);
+  c.strokeStyle=css('--accent'); c.lineWidth=2; c.beginPath();
+  for(let i=0;i<=200;i++){const f=i/200, v=-m.K*Math.cos(2*Math.PI*f); i?c.lineTo(X(f),Y(v)):c.moveTo(X(f),Y(v));} c.stroke();
+  const v=-m.K*Math.cos(2*Math.PI*phase); c.fillStyle=css('--panel'); c.strokeStyle=css('--accent'); c.lineWidth=2.5; c.beginPath(); c.arc(X(phase),Y(v),5,0,7); c.fill(); c.stroke();
+  c.fillStyle=ink; c.textAlign='right'; c.font='12px '+css('--mono'); c.fillText(`now ${v>=0?'+':'−'}${sig(Math.abs(v),3)} m/s`,L+w,12);
+}
+// ---------------- animation (one period in ~6 s)
+function setPhase(p){ phase=p-Math.floor(p); $('scrub').value=Math.round(phase*1000); const m=model(); $('tnow').textContent= m.T>0.1*YR? (phase*m.T/YR).toFixed(2)+' yr' : (phase*m.T/DAY).toFixed(2)+' d'; draw(); }
+function tick(ts){ if(!playing) return; if(lastT) setPhase(phase+(ts-lastT)/6000); lastT=ts; requestAnimationFrame(tick); }
+$('play').onclick=()=>{ playing=!playing; $('play').textContent=playing?'Pause':'Play'; $('play').setAttribute('aria-pressed',playing); lastT=0; if(playing) requestAnimationFrame(tick); };
+$('scrub').addEventListener('input',e=>setPhase(+e.target.value/1000));
+new ResizeObserver(resize).observe(cv); new ResizeObserver(resize).observe(rv);
+if(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').addEventListener) matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+sync(); update(); setPhase(0.08);
+window.__wobble={model,PRE,st};
+})();
+</script>
+</html>

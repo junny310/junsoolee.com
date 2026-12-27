@@ -1,0 +1,26 @@
+{%- comment -%}
+  Example dashboards of one course, from _data/course_examples.yml.
+  Usage: {% include course_examples.liquid course="aesp420" %}
+{%- endcomment -%}
+{%- assign groups = site.data.course_examples[include.course] -%}
+{%- assign base = "/assets/courses/" | append: include.course | append: "/examples/" -%}
+<style>
+  .course-examples h3 { font-size: 1.15rem; font-weight: 500; margin: 1.4rem 0 0.4rem; }
+  .course-examples ul { margin-bottom: 0.5rem; }
+  .course-examples li { margin-bottom: 0.45rem; }
+  .course-examples .where { color: var(--global-text-color-light); font-size: 0.85rem; }
+</style>
+<div class="course-examples">
+  {%- for g in groups %}
+  {%- if g.heading %}<h3>{{ g.heading }}</h3>{% endif %}
+  <ul>
+    {%- for e in g.items %}
+    <li>
+      <a href="{{ base | append: e.file | relative_url }}">{{ e.title }}</a>
+      {%- if e.where %} <span class="where">({{ e.where }})</span>{% endif %}
+      {%- if e.note %}<br>{{ e.note }}{% endif %}
+    </li>
+    {%- endfor %}
+  </ul>
+  {%- endfor %}
+</div>

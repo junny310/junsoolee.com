@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PI temperature control of a milk pasteurizer</title>
+<style>:root{--ground:#EEF1F5;--panel:#fff;--ink:#16202C;--ink2:#4A5566;--line:#D5DBE3;--grid:rgba(40,52,70,.12);--accent:#73000A;--on:#fff;--c1:#73000A;--c2:#1F5FA0;--c3:#B25E00;--c4:#1E7A5A;--c5:#6B6B68;--good:#1E7A46;--bad:#B3261E;--sky:#E3EDF6;--land:#C9D3BF;--far:#CBD8E3;--road:#59616C;--mark:#F4F1E4;--glass:#CFE3F2;--tire:#23282F;--rim:#C5CBD3;--metal:#98A3B0}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--ground:#0D1219;--panel:#141B24;--ink:#E5EAF1;--ink2:#A2AEBD;--line:#27313D;--grid:rgba(200,215,235,.10);--accent:#F09AA2;--on:#0D1219;--c1:#F09AA2;--c2:#6DB4F2;--c3:#F0A848;--c4:#58C9A2;--c5:#A8AEB8;--good:#58C98A;--bad:#F5827B;--sky:#18222E;--land:#2C382E;--far:#223040;--road:#3B434E;--mark:#D9D5C4;--glass:#35506A;--tire:#07090C;--rim:#8B95A1;--metal:#667281}}
+*{box-sizing:border-box}body{background:var(--ground);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;margin:0}main{max-width:1240px;margin:0 auto;padding:18px 16px 28px}
+h1{font-size:25px;line-height:1.2;margin:0}p{margin:4px 0 12px;color:var(--ink2);max-width:100ch}.pre{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--c2);outline-offset:2px}.row{display:grid;grid-template-columns:290px 1fr;gap:14px}@media(max-width:850px){.row{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}label{display:block;margin-bottom:10px;font-size:14px}label output{float:right;font-variant-numeric:tabular-nums;font-weight:600}input[type=range]{width:100%;accent-color:var(--accent)}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}.plots h2{font-size:15px;margin:0 0 4px}canvas{width:100%;height:260px;display:block}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0}.out div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--ink2)}.out b{display:block;font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums}
+#msg{font-weight:600;margin:0 0 4px}.good{color:var(--good)}.bad{color:var(--bad)}.leg{font-size:12.5px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:4px 14px}.leg svg{vertical-align:middle;margin-right:4px}.cv{position:relative}.cv i{position:absolute;pointer-events:none}.cv .l{top:8px;bottom:38px;width:0;border-left:1.5px solid var(--ink2)}.cv .p{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--c1);border:2px solid var(--panel)}
+#ctl{align-self:start}@media(min-width:851px){#ctl{position:sticky;top:12px}}.sc{margin-bottom:12px}.sc h2{font-size:15px;margin:0 0 6px}#scene{border-radius:8px;background:var(--sky)}#rd{margin:8px 0 0;font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+#bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}#bar label{margin:0;font-size:14px}#bar .time{flex:1 1 220px;display:flex;gap:8px;align-items:center}#bar .time output{float:none;min-width:52px}#bar .time input{flex:1}select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 6px}select:focus-visible{outline:3px solid var(--c2);outline-offset:2px}</style></head><body><main><h1>PI temperature control of a milk pasteurizer</h1><p>Colder raw milk arrives at time zero. The set point is 72.9 °C and the law asks for 72 °C. An integral time of zero switches the integral off.</p><div class="pre" role="group" aria-label="Presets"></div>
+<div class="row"><section class="card" id="ctl" aria-label="Inputs"></section><section><p id="msg" role="status"></p><div class="card sc"><h2>The milk in the pasteurizer</h2><canvas id="scene" role="img"></canvas><p id="rd"></p><div id="bar"></div></div><div class="out"></div><div class="plots"></div></section></div></main>
+<script>
+const S=[["kc", "Gain Kc", 0, 20, 0.01, 4.17, 2, "%/\u00b0C"], ["ti", "Integral time Ti (0 = off)", 0, 60, 1, 20, 0, "s"], ["th", "Delay", 1, 15, 0.5, 4, 1, "s"], ["d", "Effect of the raw milk", -5, 5, 0.5, -2, 1, "\u00b0C"]],PRE=[["Tuning rule", {}], ["P only", {"ti": 0}], ["Fixed valve", {"kc": 0, "ti": 0}], ["Too much gain", {"kc": 14}], ["Long delay, old gain", {"th": 12}]];
+function compute(P){const h=.05,n=4000,N=Math.round(P.th/h),k=.6,ta=20;
+ // step of 0.01 s: exact first order lag between two steps, trapezoidal rule for the integral, every fifth step is kept
+ const sim=(kc,ti)=>{const m=5,dt=h/m,M=N*m,E=Math.exp(-dt/ta),v=new Float64Array(n*m+1),t=[],Y=[],U=[];let x=0,I=0,e0=0;for(let i=0;i<=n*m;i++){if(i)x=x*E+(1-E)*k*((i>=M?v[i-M]:0)+(i>M?v[i-1-M]:0))/2;const e=-x-P.d*(1-Math.exp(-i*dt/ta));if(ti&&i)I+=kc/ti*(e+e0)/2*dt;e0=e;v[i]=kc*e+I;if(i%m===0){t.push(i*dt);Y.push(72.9-e);U.push(v[i])}}return{t,Y,U}};
+ const a=sim(P.kc,P.ti>0?P.ti:0),b=sim(ta/k/2/P.th,Math.min(ta,8*P.th)),lo=Math.min(...a.Y),f=w=>-90+(P.ti>0?Math.atan(P.ti*w)*180/Math.PI:90)-Math.atan(ta*w)*180/Math.PI-P.th*w*180/Math.PI+180,wu=bis(f,1e-4,3.2/P.th),mg=k*(P.ti>0?Math.hypot(1,P.ti*wu)/P.ti/wu:1)/Math.hypot(1,ta*wu),lim=1/mg,st=P.kc<lim,ok=st&&lo>=72;
+ return{msg:[ok,!st?'Unstable. The gain is above the limit of '+lim.toFixed(1)+'.':ok?'All milk stays above 72 °C.':'Some milk falls below 72 °C and is sent back.'],out:[['dip','Largest dip',72.9-lo,'°C'],['en','Error at 200 s',a.Y[n]-72.9,'°C'],['lim','Gain limit',lim,'%/°C'],['ks','Gain from the rule',ta/k/2/P.th,'%/°C']],
+ plots:[{t:'Milk temperature',xl:'time (s)',yl:'temperature (°C)',xr:[0,120],yr:st?null:[69,76],series:[{x:a.t,y:a.Y,n:'your controller',c:1,d:0},{x:b.t,y:b.Y,n:'tuning rule',c:2,d:1},{x:[0,200],y:[72,72],n:'legal minimum',c:5,d:2}]},{t:'Change of the hot water valve',xl:'time (s)',yl:'valve (%)',xr:[0,120],yr:st?null:[-40,40],series:[{x:a.t,y:a.U,n:'your controller',c:1,d:0},{x:b.t,y:b.U,n:'tuning rule',c:2,d:1}]}]}}
+'use strict';
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function rng(seed){let s=seed;const u=()=>{s=(16807*s)%2147483647;return s/2147483647};return{u,n:()=>{const a=u(),b=u();return Math.sqrt(-2*Math.log(a))*Math.cos(2*Math.PI*b)}}}
+function rk4(f,x,t,h){const n=x.length,a=f(t,x),y=(k,c)=>x.map((v,i)=>v+c*k[i]),b=f(t+h/2,y(a,h/2)),c=f(t+h/2,y(b,h/2)),d=f(t+h,y(c,h));return x.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))}
+const cv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim(),DS=[[],[7,4],[2,3],[9,3,2,3],[4,4]];
+function ticks(a,b,n=5){const r=(b-a)/n,e=Math.pow(10,Math.floor(Math.log10(r))),m=r/e,s=(m<1.5?1:m<3.5?2:m<7.5?5:10)*e,o=[];for(let v=Math.ceil(a/s-1e-9)*s;v<=b+1e-9*s;v+=s)o.push(Math.abs(v)<1e-9*s?0:+v.toPrecision(8));return o}
+function lticks(a,b){const o=[],m=Math.log10(b/a)>2.2?[1]:[1,2,5];for(let e=Math.floor(Math.log10(a));e<=Math.log10(b);e++)for(const k of m){const v=+(k*10**e).toPrecision(3);if(v>=a*.999&&v<=b*1.001)o.push(v)}return o}
+const cm=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]],cd=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return[(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d]},ca=(a,b)=>[a[0]+b[0],a[1]+b[1]],cabs=a=>Math.hypot(a[0],a[1]),carg=a=>Math.atan2(a[1],a[0])*180/Math.PI;
+const pv=(p,w)=>p.reduce((s,c)=>[-s[1]*w+c,s[0]*w],[0,0]),fr=(n,d,w)=>cd(pv(n,w),pv(d,w)),db=x=>20*Math.log10(x),lsp=(a,b,n=500)=>Array.from({length:n+1},(_,i)=>a*(b/a)**(i/n));
+function unw(p){let o=0;return p.map((v,i)=>{if(i){const d=v+o-last_;if(d>180)o-=360*Math.round(d/360);else if(d<-180)o-=360*Math.round(d/360)}return last_=v+o})}let last_=0;
+// Routh criterion, true if all roots of the polynomial (highest power first) have a negative real part
+function routh(p){let a=p.filter((_,i)=>i%2===0),b=p.filter((_,i)=>i%2);if(!(p[0]>0))return false;for(let k=1;k<p.length;k++){if(!(b[0]>0))return false;const q=b[0],c=a.slice(1).map((v,i)=>v-a[0]/q*(b[i+1]||0));a=b;b=c}return true}
+const conv=(a,b)=>{const o=Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>o[i+j]+=x*y));return o};
+function bis(f,a,b){let s=f(a)>0;for(let i=0;i<70;i++){const c=(a+b)/2;(f(c)>0)===s?a=c:b=c}return(a+b)/2}
+function draw(c,p){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const g=c.getContext('2d');g.scale(r,r);g.clearRect(0,0,w,h);
+ let xs=[],ys=[];for(const s of p.series){for(const v of s.x)if(isFinite(v))xs.push(v);for(const v of s.y)if(isFinite(v))ys.push(v)}
+ const mm=(a,pad)=>{let lo=1e300,hi=-1e300;for(const v of a){if(v<lo)lo=v;if(v>hi)hi=v}if(hi<=lo){hi=lo+1;lo-=1}const d=(hi-lo)*pad;return[lo-d,hi+d]};
+ const lg=p.lx?Math.log10:v=>v,[xA,xB]=p.xr||mm(xs,0),xa=lg(xA),xb=lg(xB),[ya,yb]=p.yr||mm(ys,.06),L=54,R=10,T=8,Bm=38,X=v=>L+(lg(v)-xa)/(xb-xa)*(w-L-R),Y=v=>h-Bm-(v-ya)/(yb-ya)*(h-T-Bm);
+ g.font='12px system-ui';g.lineWidth=1;g.strokeStyle=cv('--grid');g.fillStyle=cv('--ink2');g.textAlign='center';for(const v of p.tk?p.tk:p.lx?lticks(xA,xB):ticks(xa,xb)){g.beginPath();g.moveTo(X(v),T);g.lineTo(X(v),h-Bm);g.stroke();g.textAlign=X(v)>w-22?'right':'center';g.fillText(v,X(v)>w-22?w-2:X(v),h-Bm+15)}
+ g.textAlign='right';for(const v of ticks(ya,yb)){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-R,Y(v));g.stroke();g.fillText(v,L-6,Y(v)+4)}
+ g.textAlign='center';g.fillText(p.xl,(L+w-R)/2,h-6);g.save();g.translate(12,(h-Bm)/2);g.rotate(-Math.PI/2);g.fillText(p.yl,0,0);g.restore();
+ g.save();g.beginPath();g.rect(L,T,w-L-R,h-T-Bm);g.clip();p.series.forEach((s,i)=>{const k=s.c||i%5+1;g.strokeStyle=g.fillStyle=cv('--c'+k);g.lineWidth=2;g.setLineDash(DS[(s.d??i)%5]);if(s.dots){for(let j=0;j<s.x.length;j++){g.beginPath();g.arc(X(s.x[j]),Y(s.y[j]),s.dots,0,7);g.fill()}return}g.beginPath();let on=0;for(let j=0;j<s.x.length;j++){const u=s.x[j],v=s.y[j];if(!isFinite(v)){on=0;continue}on?g.lineTo(X(u),Y(v)):g.moveTo(X(u),Y(v));on=1}g.stroke()});g.restore();return{X,Y,t:T,b:h-Bm}}
+const SCENE={title:'The milk in the pasteurizer',h:380,range:[-8,120],speeds:[2,4,8,16],speed:8,heads:()=>[0,1],
+ prep(P,r){const y=r.plots[0].series[0],u=r.plots[1].series[0],b=[0];for(let i=1;i<y.x.length;i++)b.push(b[i-1]+(y.y[i]<72?y.x[1]:0));return{y,u,b:{x:y.x,y:b}}},
+ hold:15, // seconds in the holding tube, 21 CFR 1240.61
+ draw(g,w,h,T,P,D){const wide=w>560,Ym=t=>t<0?72.9:at(D.y,t),y=Ym(T),ye=Ym(T-this.hold),u=T<0?0:at(D.u,T),bad=ye<72,y1=78,R=16,xa=Math.max(66,w*.1),xb=w*.18,xc=w*.3,xm=w*(wide?.47:.46),xs=w*.55,xe=w*.76,xv=w*.84,cold=T<0?0:P.d;
+  const pipe=(p,c)=>{g.save();g.lineCap='round';poly(g,p,null,c,R);g.restore()},path=p=>{const l=[0];for(let i=1;i<p.length;i++)l.push(l[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));return{L:l[l.length-1],pt:q=>{let i=1;while(i<l.length-1&&l[i]<q)i++;const f=(q-l[i-1])/Math.max(1e-9,l[i]-l[i-1]);return[p[i-1][0]+f*(p[i][0]-p[i-1][0]),p[i-1][1]+f*(p[i][1]-p[i-1][1])]}}};
+  const low=y1+120,tube=[[xm,y1],[xe,y1],[xe,y1+40],[xs,y1+40],[xs,y1+80],[xe,y1+80],[xe,low],[xv,low]],back=[[xv,low],[xv,low+40],[xa/2,low+40],[xa/2,y1+60]],out=[[xv,low],[w-40,low],[w-40,low-20]];
+  rr(g,10,y1-42,xa-20,98,8);g.fillStyle=K.panel;g.fill();g.strokeStyle=K.metal;g.lineWidth=2;g.stroke();g.fillStyle=K.c2;g.globalAlpha=.55;g.fillRect(14,y1-8,xa-28,60);g.globalAlpha=1;txt(g,wide?'raw milk':'milk',xa/2,y1-20,K.ink,'center','13px');if(cold)txt(g,cold<0?'colder':'warmer',xa/2,y1+26,K.ink,'center','600 13px');
+  pipe([[xa-12,y1],[xm,y1]],K.metal);pipe(tube,K.metal);pipe(out,K.metal);pipe(back,K.metal);
+  // heater with the hot water valve
+  const op=clamp((50+u)/100,0,1);rr(g,xb,y1-40,xc-xb,80,6);g.fillStyle=K.panel;g.fill();g.strokeStyle=K.metal;g.lineWidth=2;g.stroke();const np=Math.max(3,Math.floor((xc-xb)/16));for(let i=1;i<np;i++){const x=xb+(xc-xb)*i/np;seg(g,x,y1-32,x,y1+32,i%2?K.c3:K.c2,3)}
+  const xh=(xb+xc)/2;txt(g,'heater',xh,y1-47,K.ink,'center','13px');arrow(g,xh,y1+92,xh,y1+44,K.c3,3+13*op);txt(g,'hot water',xh,y1+108,K.c3,'center','600 13px');txt(g,'valve '+(u>0?'+':'')+fmt(u,1)+' %',xh,y1+124,K.ink,'center','13px');
+  // Drops. The color is the temperature at this place and time. They move slower than the milk, or nobody could follow them
+  const sp=34,ph=((T/4)%1+1)%1*sp,col=t=>Ym(t)<72?K.bad:K.good,line=(p,q0,f)=>{const c=path(p);for(let q=q0;q<=c.L;q+=sp){const z=c.pt(q);disc(g,z[0],z[1],5.5,f(q/c.L))}return c.L};
+  const A=[[xa-12,y1],[xm,y1]],LA=xm-xa+12;for(let q=ph;q<LA;q+=sp){const x=xa-12+q;if(x<xb-5)disc(g,x,y1,5.5,K.c2);else if(x>xc+5)disc(g,x,y1,5.5,col(T+P.th*(xm-x)/(xm-xc)))}
+  let q0=((ph-LA)%sp+sp)%sp;const LB=line(tube,q0,f=>col(T-this.hold*f));q0=((q0-LB)%sp+sp)%sp;line(bad?back:out,q0,()=>bad?K.bad:K.good);
+  // sensors, controller, valve, bottle
+  const sens=(x,yy,c)=>{seg(g,x,yy,x,yy-26,K.ink,2);disc(g,x,yy-35,10,K.panel,c,2.5);txt(g,'T',x,yy-31,K.ink,'center','600 12px')};
+  sens(xm,y1,K.c1);if(!P.kc)txt(g,wide?'fixed valve':'fixed',xm-8,y1+66,K.c1,'right','600 13px');else{g.save();g.setLineDash([5,4]);poly(g,[[xm,y1+10],[xm,y1+72],[xh+(wide?60:40),y1+72],[xh+14,y1+72]],null,K.c1,2);g.restore();txt(g,P.ti>0?(wide?'PI controller':'PI'):wide?'P controller':'P',xm-8,y1+66,K.c1,'right','600 13px')}
+  if(wide)txt(g,'delay '+fmt(P.th,1)+' s',(xc+xm)/2,y1-16,K.ink,'center','13px');sens(xv-24,low,bad?K.bad:K.good);
+  disc(g,xv,low,14,K.panel,bad?K.bad:K.good,4);seg(g,xv,low,bad?xv:xv+10,bad?low+10:low,bad?K.bad:K.good,4);
+  rr(g,w-54,low-86,28,66,7);g.fillStyle=K.panel;g.fill();g.strokeStyle=K.metal;g.lineWidth=2;g.stroke();rr(g,w-48,low-98,16,13,3);g.fillStyle=K.c4;g.fill();txt(g,'bottles',w-40,low-106,bad?K.ink2:K.good,'center','600 13px');
+  txt(g,wide?'holding tube, '+this.hold+' s':'hold '+this.hold+' s',(xs+xe)/2,y1-16,K.ink,'center','13px');if(wide)txt(g,'legal check',xv-24,low-51,K.ink,'center','13px');
+  if(bad)txt(g,'too cold, back to the start',(xa+xv)/2,low+63,K.bad,'center','600 13px');else if(wide)txt(g,'The drops are drawn slower than the milk',(xa+xv)/2,low+63,K.ink2,'center','12px');
+  // temperature at the sensor of the controller
+  const bx=24,bw=w-48,by=h-46,X=v=>bx+bw*(clamp(v,69,76)-69)/7;g.fillStyle=K.bad;g.globalAlpha=.35;g.fillRect(X(69),by,X(72)-X(69),12);g.fillStyle=K.good;g.fillRect(X(72),by,X(76)-X(72),12);g.globalAlpha=1;for(let v=69;v<=76;v++){seg(g,X(v),by+12,X(v),by+17,K.ink2,1.5);txt(g,v+(wide?' \u00b0C':''),clamp(X(v),bx+12,w-34),by+31,K.ink2,'center','12px')}
+  seg(g,X(72.9),by-4,X(72.9),by+16,K.c4,3);txt(g,'set point',X(72.9)+5,by-9,K.c4,'left','12px');txt(g,'legal minimum',X(72)-5,by-9,K.bad,'right','12px');seg(g,X(72),by-4,X(72),by+16,K.bad,3);poly(g,[[X(y),by+9],[X(y)-8,by-5],[X(y)+8,by-5]],K.c1)},
+ read(T,P,D){const Y=t=>t<0?72.9:at(D.y,t);return'After the heater '+fmt(Y(T),2)+' \u00b0C, at the legal check after the holding tube '+fmt(Y(T-15),2)+' \u00b0C, valve '+(T>0&&at(D.u,T)>0?'+':'')+fmt(T<0?0:at(D.u,T),1)+' %, sent back until now '+fmt(T<15?0:at(D.b,T-15),0)+' s of milk.'}};
+// Animated picture of a dashboard. A file scene_NAME.js defines SCENE and exkit.dash puts both into the page.
+//   title, h        heading and height of the picture
+//   range [a,b]     time of the simulation. Leave it out for a steady oscillation
+//   speeds, speed   choices of the playback speed and the first one
+//   sliders         extra sliders, same format as in dash(). A ninth entry 'log' makes the slider logarithmic
+//   cases           names of the experiments, the chosen one is CASE
+//   pick(P)         experiment that a preset should show
+//   heads()         numbers of the plots that show the present time
+//   prep(P,r)       values for the picture, computed once for each setting. r is the result of compute(P)
+//   marks(P,r,D)    extra series for the plots, [[plot number, series], ...]
+//   draw(g,w,h,T,P,D)   picture at the time T,   read(T,P,D)   text under the picture
+let CASE=0,T=SCENE.range?SCENE.range[0]:0,D={},K={},play=!matchMedia('(prefers-reduced-motion: reduce)').matches,rate=SCENE.speed||1,maps=[],hold=0,tp=0,FS=0; // FS is the simulated time between two pictures
+const TAU=2*Math.PI;
+for(const s of SCENE.sliders||[])S.push(s);
+function at(s,t){const h=s.x[1]-s.x[0],u=clamp((t-s.x[0])/h,0,s.x.length-1),i=Math.min(s.x.length-2,Math.floor(u));return s.y[i]+(u-i)*(s.y[i+1]-s.y[i])}
+function integ(x,y){const o=[0];for(let i=1;i<x.length;i++)o.push(o[i-1]+(y[i]+y[i-1])/2*(x[i]-x[i-1]));return{x,y:o}}
+const fmt=(v,n=1)=>isFinite(v)?(Math.abs(v)>=1e4?'very large':(Math.abs(v)<.5*10**-n?0:v).toFixed(n)):'none';
+function rr(g,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function poly(g,p,fill,stroke,lw=1.5){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));if(fill){g.closePath();g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function seg(g,x,y,u,v,col,lw=2,ds=[]){g.save();g.setLineDash(ds);g.strokeStyle=col;g.lineWidth=lw;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();g.restore()}
+function disc(g,x,y,r,fill,stroke,lw=2){g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function txt(g,s,x,y,col=K.ink,al='left',f='13px'){g.font=f+' system-ui,"Segoe UI",Roboto,sans-serif';g.textAlign=al;g.fillStyle=col;g.fillText(s,x,y)}
+function arrow(g,x,y,u,v,col,lw=4){const d=Math.hypot(u-x,v-y);if(d<2)return;const a=Math.atan2(v-y,u-x),b=Math.min(11,d);g.save();g.lineCap='butt';seg(g,x,y,u-b*.8*Math.cos(a),v-b*.8*Math.sin(a),col,lw);poly(g,[[u,v],[u-b*Math.cos(a-.45),v-b*Math.sin(a-.45)],[u-b*Math.cos(a+.45),v-b*Math.sin(a+.45)]],col);g.restore()}
+function coil(g,x,y1,y2,r,n,col,lw=2.5){const p=[[x,y1]],d=(y2-y1)/(n+1);for(let i=0;i<n;i++)p.push([x+(i%2?-r:r),y1+d*(i+.5+.5*(i>0))]);p.push([x,y2]);poly(g,p,null,col,lw)}
+// the last seconds of some signals. list: [name, function of time, color number, dash number]
+function scope(g,x,y,w,h,t,win,amp,list,title){g.save();rr(g,x,y,w,h,8);g.fillStyle=K.panel;g.fill();g.strokeStyle=K.line;g.lineWidth=1;g.stroke();const top=y+22+16*Math.ceil(list.length/2),m=(top+y+h-6)/2,s=(y+h-10-top)/2/amp;txt(g,title,x+10,y+17,K.ink2,'left','12px');
+ list.forEach(([n,,c,d],i)=>{const u=x+10+(i%2)*(w/2-4),v=y+34+16*Math.floor(i/2);seg(g,u,v-4,u+18,v-4,K['c'+c],2.5,DS[d]);txt(g,n,u+23,v,K.ink,'left','12px')});
+ seg(g,x+8,m,x+w-8,m,K.line,1);rr(g,x+1,top,w-2,y+h-top-2,4);g.clip();
+ for(const[,f,c,d]of list){g.beginPath();for(let i=0;i<=120;i++){const u=x+8+(w-22)*i/120,v=m-s*f(t-win*(1-i/120));i?g.lineTo(u,v):g.moveTo(u,v)}g.strokeStyle=K['c'+c];g.lineWidth=2.2;g.setLineDash(DS[d]);g.stroke();g.setLineDash([]);disc(g,x+w-14,m-s*f(t),4,K['c'+c])}g.restore()}
+function carSide(g,x,y,a,s,col,rot,ghost){g.save();g.translate(x,y);g.rotate(-a);g.scale(s,s);if(ghost)g.globalAlpha=.4;
+ g.beginPath();g.moveTo(-42,-10);g.lineTo(-42,-24);g.quadraticCurveTo(-40,-29,-32,-30);g.lineTo(-20,-43);g.quadraticCurveTo(-17,-46,-12,-46);g.lineTo(8,-46);g.quadraticCurveTo(13,-46,17,-42);g.lineTo(27,-31);g.lineTo(38,-28);g.quadraticCurveTo(44,-26,44,-20);g.lineTo(44,-10);g.closePath();g.fillStyle=col;g.fill();
+ poly(g,[[-25,-31],[-16,-41],[-4,-41],[-4,-31]],K.glass);poly(g,[[0,-31],[0,-41],[9,-41],[19,-31]],K.glass);
+ for(const q of[-26,26]){disc(g,q,-9,10,K.tire);disc(g,q,-9,5,K.rim);seg(g,q-5*Math.cos(rot),-9-5*Math.sin(rot),q+5*Math.cos(rot),-9+5*Math.sin(rot),K.tire,2)}g.restore()}
+function colors(){for(const k of['ink','ink2','line','panel','accent','good','bad','c1','c2','c3','c4','c5','sky','land','far','road','mark','glass','tire','rim','metal'])K[k]=cv('--'+k)}
+function paint(){const c=$('#scene'),r=devicePixelRatio||1,w=c.clientWidth,h=SCENE.h,W=Math.round(w*r),H=Math.round(h*r);if(!w)return;if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);g.lineJoin='round';SCENE.draw(g,w,h,T,P,D);$('#rd').textContent=SCENE.read(T,P,D);
+ if(SCENE.range){$('#tm').value=T;$('#tmo').textContent=fmt(T,SCENE.range[1]<5?2:1)+' s';const on=SCENE.heads?SCENE.heads():[];document.querySelectorAll('.plots .cv').forEach((d,i)=>{const m=maps[i],s=last.plots[i].series[0],l=d.children[1],p=d.children[2],ok=on.includes(i)&&T>=s.x[0];l.hidden=p.hidden=!ok;if(!ok)return;const x=m.X(T),y=m.Y(at(s,T));l.style.left=x+'px';p.style.left=x+'px';p.style.top=clamp(y,m.t,m.b)+'px'})}}
+function fresh(r){colors();D=SCENE.prep?SCENE.prep(P,r):{}}
+function seek(t){T=t;hold=0;paint()}
+function setPlay(v){play=v;$('#pp').textContent=v?'Pause':'Play';tp=0;if(v)requestAnimationFrame(tick)}
+let busy=false;
+function tick(n){if(!play){busy=false;return}if(busy===n)return;busy=n;const d=tp?Math.min(.06,(n-tp)/1000):0;tp=n;if(SCENE.range&&T>=SCENE.range[1]){hold+=d;if(hold>1.5){T=SCENE.range[0];hold=0}}else{FS=d*rate;T+=FS;if(SCENE.range)T=Math.min(T,SCENE.range[1])}paint();requestAnimationFrame(tick)}
+function setCase(i){if(i===CASE)return;CASE=i;document.querySelectorAll('.cs').forEach((q,j)=>q.setAttribute('aria-pressed',i===j));show()}
+function bar(){const b=$('#bar'),mk=(t,f)=>{const e=document.createElement('button');e.type='button';e.textContent=t;e.addEventListener('click',()=>f(e));b.append(e);return e};
+ (SCENE.cases||[]).forEach((n,i)=>{const e=mk(n,()=>{setCase(i);seek(SCENE.range[0])});e.className='cs';e.setAttribute('aria-pressed',!i)});
+ mk('',()=>setPlay(!play)).id='pp';if(SCENE.range)mk('Restart',()=>{seek(SCENE.range[0]);if(!play)setPlay(true)});
+ const l=document.createElement('label'),s=document.createElement('select');l.textContent='Speed ';for(const v of SCENE.speeds||[.5,1,2]){const o=document.createElement('option');o.value=v;o.textContent=v+'x';o.selected=v===rate;s.append(o)}s.addEventListener('change',()=>rate=+s.value);l.append(s);b.append(l);
+ if(SCENE.range){const q=document.createElement('label');q.className='time';q.innerHTML='Time <output id="tmo"></output><input type="range" id="tm">';b.append(q);const e=$('#tm');e.min=SCENE.range[0];e.max=SCENE.range[1];e.step=(SCENE.range[1]-SCENE.range[0])/1000;e.addEventListener('input',()=>{if(play)setPlay(false);seek(+e.value)})}
+ $('#scene').style.height=SCENE.h+'px';$('#scene').setAttribute('aria-label',SCENE.title+'. The text below the picture gives the present values.')}
+const SC=true,P={},$=q=>document.querySelector(q);let last;
+function show(){for(const s of S){const e=$('#i_'+s[0]);P[s[0]]=s[8]?10**e.value:+e.value;$('#o_'+s[0]).textContent=P[s[0]].toFixed(s[6]??0)+(s[7]?' '+s[7]:'')}
+ const r=last=compute(P);if(r.msgs)r.msg=r.msgs[CASE];if(SC){fresh(r);if(SCENE.marks)for(const[i,q]of SCENE.marks(P,r,D))r.plots[i].series.push(q)}$('#msg').textContent=r.msg[1];$('#msg').className=r.msg[0]?'good':'bad';$('.out').innerHTML='';for(const[k,l,v,u]of r.out){const d=document.createElement('div'),b=document.createElement('b');d.dataset.k=k;d.dataset.v=v;d.textContent=l;b.textContent=(typeof v==='number'?(isFinite(v)?(Math.abs(v)<5e-4?0:+v.toPrecision(4)):'none'):v)+(u&&isFinite(v)?' '+u:'');d.append(b);$('.out').append(d)}
+ const bx=$('.plots');if(bx.children.length!==r.plots.length){bx.innerHTML='';r.plots.forEach(()=>{const d=document.createElement('div');d.className='card';d.innerHTML='<h2></h2><div class="cv"><canvas role="img"></canvas><i class="l" hidden></i><i class="p" hidden></i></div><div class="leg"></div>';bx.append(d)})}
+ r.plots.forEach((p,i)=>{const d=bx.children[i];d.querySelector('h2').textContent=p.t;d.querySelector('canvas').setAttribute('aria-label',p.t+'. '+p.yl+' against '+p.xl+'. Curves '+p.series.map(s=>s.n).filter(Boolean).join(', '));const l=d.querySelector('.leg');l.innerHTML='';p.series.forEach((s,j)=>{if(!s.n)return;const e=document.createElement('span'),k=s.c||j%5+1;e.innerHTML='<svg width="26" height="8" aria-hidden="true">'+(s.dots?`<circle cx="13" cy="4" r="3" fill="var(--c${k})"/>`:`<line x1="0" y1="4" x2="26" y2="4" stroke="var(--c${k})" stroke-width="2" stroke-dasharray="${DS[(s.d??j)%5].join(' ')}"/>`)+'</svg>';e.append(s.n);l.append(e)});const q=draw(d.querySelector('canvas'),p);if(SC)maps[i]=q});if(SC)paint()}
+function set(v,b){for(const s of S)$('#i_'+s[0]).value=v[s[0]]??s[5];document.querySelectorAll('.pre button').forEach(q=>q.setAttribute('aria-pressed',q===b));show()}
+for(const s of S){const l=document.createElement('label');l.innerHTML=`<span></span><output id="o_${s[0]}"></output><input type="range" id="i_${s[0]}" min="${s[2]}" max="${s[3]}" step="${s[4]}">`;l.firstChild.textContent=s[1];l.htmlFor='i_'+s[0];$('#ctl').append(l);l.querySelector('input').addEventListener('input',()=>{document.querySelectorAll('.pre button').forEach(q=>q.setAttribute('aria-pressed',false));show()})}
+PRE.forEach(([n,v])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.addEventListener('click',()=>{set(v,b);if(SC){if(SCENE.pick)setCase(SCENE.pick(P));if(SCENE.range)seek(SCENE.range[0])}});$('.pre').append(b)});
+let rs;addEventListener('resize',()=>{clearTimeout(rs);rs=setTimeout(show,120)});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',show);
+if(SC)bar();set(PRE[0][1],$('.pre button'));if(SC)setPlay(play);
+</script></body></html>

@@ -98,7 +98,7 @@ ul.notice{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink)} ul.n
   <button data-p="sl" aria-pressed="false">Sea level ISA</button>
   <button data-p="den" aria-pressed="false">Denver ISA</button>
   <button data-p="lpb" aria-pressed="true">La Paz ISA</button>
-  <button data-p="hot" aria-pressed="false">La Paz hot afternoon (ISA+15)</button>
+  <button data-p="hot" aria-pressed="false">La Paz ISA+15 (3.6 °C)</button>
   <button data-p="lim" aria-pressed="false">La Paz weight-limited</button>
 </div>
 
@@ -108,7 +108,7 @@ ul.notice{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink)} ul.n
       <canvas id="cv" role="img" aria-label="Runway drawn to scale with the lift-off point, and a plot of speed versus distance."></canvas>
     </div>
     <div class="timebar">
-      <button id="play">Play</button>
+      <button id="play">Play (4×)</button>
       <input type="range" id="scrub" min="0" max="1000" value="1000" aria-label="Time along the ground roll">
       <output id="tnow" for="scrub" aria-live="off">0.0 s</output>
     </div>
@@ -153,16 +153,17 @@ ul.notice{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--ink)} ul.n
     <div class="card">
       <h2>What to notice</h2>
       <ul class="notice">
+        <li>The numbers in this list hold for the preset airplane.</li>
         <li>The dashed EAS curve ends at the <b>same</b> lift-off speed everywhere (85.49 m/s at 79 t): the pilot sees the same indicated speed. The true speed, and so the ground speed, is higher by 1/√σ.</li>
         <li>Density enters twice: the wing (s ∝ 1/ρ<sub>∞</sub>) and the engines (T ∝ σ<sup>0.75</sup>). At 0.7 V<sub>LO</sub> the dynamic pressure is the same at every field, so D, L and μ<sub>r</sub>(W − L) do not change with altitude: the net force falls faster than the thrust.</li>
         <li>The lecture formula (forces at 0.7 V<sub>LO</sub>) and the integrated roll agree within about 1 %: the 0.7 V<sub>LO</sub> average is a very good one.</li>
-        <li>On a warm La Paz afternoon the main lever is weight: every +1 °C costs about 229 kg. A headwind or an early-morning (cooler) departure also helps.</li>
+        <li>ISA+15 is only 3.6 °C at this altitude. A typical La Paz afternoon of about 14 °C is ISA+25, so move the slider to 25 to see it. The main lever is weight: every +1 °C costs about 229 kg. A headwind or an early-morning (cooler) departure also helps.</li>
       </ul>
     </div>
   </aside>
 </div>
 
-<p class="foot">Model: ISA troposphere, temperature Θ (K; T means thrust), off-standard day ρ = ρ<sub>ISA</sub>·Θ<sub>ISA</sub>/(Θ<sub>ISA</sub>+ΔΘ) (same pressure). V<sub>LO</sub> = 1.2 V<sub>stall</sub>. Lecture formula (primary): s<sub>LO</sub> = 1.44 W²/(g ρ<sub>∞</sub> S c<sub>l,max</sub> [T − (D + μ<sub>r</sub>(W − L))]<sub>avg</sub>) with L = q S c<sub>l</sub>, D = q S [c<sub>d,0</sub> + φ c<sub>l</sub>²/(π e AR)], φ = (16h/b)²/(1+(16h/b)²), AR = b²/S, forces at 0.7 V<sub>LO</sub>, c<sub>l</sub> = 0.8 in the roll; thrust constant, T = 0.85 · T<sub>SL</sub> · σ<sup>0.75</sup>. Check: m dV/dt = T − D − μ<sub>r</sub>(W − L) integrated with RK4, Δt = 0.01 s (the V(s) curves). Classroom field-length rule (lecture formula): 1.15 × s<sub>LO</sub> must fit on the runway (a stand-in for certified take-off distance with engine-out cases). Maximum masses are rounded down to 10 kg (conservative); the "weight-limited" preset loads that mass. Aircraft data are 737-800-class and representative. Companion to the AESP 420 (Fall 2026) take-off and landing lecture, 9/29.</p>
+<p class="foot">Model: ISA troposphere, temperature Θ (K; T means thrust), off-standard day ρ = ρ<sub>ISA</sub>·Θ<sub>ISA</sub>/(Θ<sub>ISA</sub>+ΔΘ) (same pressure). V<sub>LO</sub> = 1.2 V<sub>stall</sub>. Lecture formula (primary): s<sub>LO</sub> = 1.44 W²/(g ρ<sub>∞</sub> S c<sub>l,max</sub> [T − (D + μ<sub>r</sub>(W − L))]<sub>avg</sub>) with L = q S c<sub>l</sub>, D = q S [c<sub>d,0</sub> + φ c<sub>l</sub>²/(π e AR)], φ = (16h/b)²/(1+(16h/b)²), AR = b²/S, forces at 0.7 V<sub>LO</sub>, c<sub>l</sub> = 0.8 in the roll; thrust constant, T = 0.85 · T<sub>SL</sub> · σ<sup>0.75</sup>. This lapse is optimistic at La Paz. It gives about 146 kN, while a thrust proportional to the pressure gives about 120 kN and a roll of about 4,740 m at 79 t, so the real weight limit is lower. Check: m dV/dt = T − D − μ<sub>r</sub>(W − L) integrated with RK4, Δt = 0.01 s (the V(s) curves). Classroom field-length rule (lecture formula): 1.15 × s<sub>LO</sub> must fit on the runway (a stand-in for certified take-off distance with engine-out cases). Maximum masses are rounded down to 10 kg (conservative); the "weight-limited" preset loads that mass. Aircraft data are 737-800-class and representative. Companion to the AESP 420 (Fall 2026) take-off and landing lecture, 9/29.</p>
 </div>
 
 <script>
@@ -233,7 +234,7 @@ document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('clic
 let R=null, REF=null, anim={on:false,t:null};
 function update(){
   R=solve(st); REF=solve({elev:0,dT:0,rwy:st.rwy,mass:st.mass,clm:st.clm,thr:st.thr});
-  anim.on=false; $('play').textContent='Play'; anim.t=null; $('scrub').value=1000;
+  anim.on=false; $('play').textContent='Play (4×)'; anim.t=null; $('scrub').value=1000;
   readouts(); draw();
 }
 function readouts(){
@@ -336,17 +337,17 @@ function draw(){
   // key (upper left of the plot, where the curves never go)
   const kx=X(0)+10; let ky=top+14; ctx.textAlign='left';
   const key=(col,dash,txt)=>{ctx.strokeStyle=col; ctx.lineWidth=2.2; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(kx,ky-4); ctx.lineTo(kx+22,ky-4); ctx.stroke(); ctx.setLineDash([]); halo(txt,kx+28,ky,ink2); ky+=fs+5;};
-  key(acc,[],`TAS, lift-off ${R.VLO.toFixed(1)} m/s`); key(blue,[6,4],`EAS ≈ IAS, lift-off ${R.VE.toFixed(1)} m/s`); key(grey,[],small?'sea level ISA':'sea level ISA, same aircraft');
+  key(acc,[],`TAS, lift-off ${R.VLO.toFixed(1)} m/s`); key(blue,[6,4],`EAS ≈ IAS, lift-off ${R.VE.toFixed(1)} m/s`); key(grey,[],small?'sea level ISA':'sea level ISA, same aircraft (gray marker)');
   ctx.fillStyle=blue; ctx.beginPath(); ctx.moveTo(kx+11,ky-10); ctx.lineTo(kx+5,ky); ctx.lineTo(kx+17,ky); ctx.closePath(); ctx.fill(); halo(small?'integrated lift-off (check)':'integrated lift-off, check (marker below runway)',kx+28,ky,ink2); ky+=fs+5;
   ctx.fillStyle=vcol; ctx.fillRect(kx+10,ky-11,2.5,13); halo(small?'lecture-formula lift-off':'lecture-formula lift-off point (bar on runway)',kx+28,ky,ink2);
   $('tnow').textContent=q[0].toFixed(1)+' s · '+fmt(q[1])+' m';
 }
 // ---------------- animation of the roll (real time × 4)
 let last=0;
-$('play').addEventListener('click',()=>{ if(!R||!R.ok) return; anim.on=!anim.on; $('play').textContent=anim.on?'Pause':'Play';
+$('play').addEventListener('click',()=>{ if(!R||!R.ok) return; anim.on=!anim.on; $('play').textContent=anim.on?'Pause':'Play (4×)';
   if(anim.on){ const tEnd=R.pts[R.pts.length-1][0]; if(anim.t===null||anim.t>=tEnd) anim.t=0; last=0; requestAnimationFrame(tick);} });
 function tick(ts){ if(!anim.on) return; const tEnd=R.pts[R.pts.length-1][0]; const dt=last?(ts-last)/1000:0; last=ts; anim.t=Math.min(tEnd,anim.t+4*dt);
-  $('scrub').value=Math.round(1000*anim.t/tEnd); draw(); if(anim.t>=tEnd){anim.on=false; $('play').textContent='Play'; return;} requestAnimationFrame(tick); }
+  $('scrub').value=Math.round(1000*anim.t/tEnd); draw(); if(anim.t>=tEnd){anim.on=false; $('play').textContent='Play (4×)'; return;} requestAnimationFrame(tick); }
 $('scrub').addEventListener('input',e=>{ if(!R) return; const tEnd=R.pts[R.pts.length-1][0]; anim.t=tEnd*e.target.value/1000; draw(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 new ResizeObserver(resize).observe(cv);

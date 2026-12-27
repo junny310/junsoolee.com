@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halley's Comet Timeline</title>
+<style>
+:root{
+  --ground:#EEF1F5; --panel:#FFFFFF; --ink:#16202C; --ink2:#4A5566; --line:#D5DBE3; --soft:#E4E9F0;
+  --accent:#C2410C; --accent2:#9A3412; --earth:#2563A8; --moon:#7C838E; --lp:#B3161C;
+  --forbid:rgba(60,72,90,0.22); --grid:rgba(40,52,70,0.07); --space:#F8FAFC;
+  --good:#1E7A46; --warn:#A86200; --bad:#B3261E; --sun:#D99A00;
+  --display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+    --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+    --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+    --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --sun:#F2C14E;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0D1219; --panel:#141B24; --ink:#E5EAF1; --ink2:#9AA6B6; --line:#27313D; --soft:#1C2530;
+  --accent:#F08A4B; --accent2:#F6A56F; --earth:#5B9BE0; --moon:#A8AEB8; --lp:#F0676C;
+  --forbid:rgba(150,165,185,0.20); --grid:rgba(200,215,235,0.06); --space:#0A0F15;
+  --good:#4CC27E; --warn:#E5A33A; --bad:#F06B63; --sun:#F2C14E;
+}
+*{box-sizing:border-box}
+body{background:var(--ground);color:var(--ink);font:14px/1.5 var(--body);margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:16px;padding-block:18px 28px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;margin-bottom:14px}
+h1{font:700 28px/1.1 var(--display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--ink2);margin:2px 0 0;max-width:70ch}
+.units{font:12px/1.4 var(--mono);color:var(--ink2);text-align:right}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.presets button{font:500 13px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:6px 11px;border-radius:999px;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent2);color:var(--panel)}
+.presets .lab{font:600 11px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);align-self:center;margin-right:4px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:980px){.main{grid-template-columns:1fr}}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.canvasbox{position:relative;aspect-ratio:4/3;max-width:100%;background:var(--space)}
+.stripbox{position:relative;height:150px;background:var(--space);border-top:1px solid var(--line)}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+#cv{cursor:grab} #cv:active{cursor:grabbing}
+.overlay{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:500 12px var(--body);background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 8px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--accent2);color:var(--accent2)}
+.legend{position:absolute;right:10px;bottom:8px;font:11px var(--mono);color:var(--ink2);background:color-mix(in srgb,var(--panel) 85%,transparent);padding:4px 8px;border-radius:6px;max-width:calc(100% - 20px)}
+.timebar{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.timebar button{font:600 12px var(--body);width:72px;padding:5px 0;border-radius:6px;border:1px solid var(--accent2);background:var(--accent2);color:var(--panel);cursor:pointer}
+.timebar input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+.timebar output{font:12px var(--mono);min-width:92px;text-align:right;color:var(--ink2);font-variant-numeric:tabular-nums}
+.timebar .tn{width:96px}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:9px 12px;min-width:0}
+.ro .k{font:600 11px var(--display);letter-spacing:.06em;color:var(--ink2)}
+.ro .v{font:500 16px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ro .n{font:11px var(--body);color:var(--ink2)}
+.pill{display:inline-block;white-space:normal;font:600 12px var(--body);padding:2px 9px;border-radius:999px;border:1px solid currentColor}
+.pill.good{color:var(--good)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.neutral{color:var(--ink2)}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font:700 15px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field{display:grid;grid-template-columns:1fr 104px;gap:4px 10px;align-items:center;margin-bottom:9px}
+.field label{font-weight:500}
+.field .hint{grid-column:1/-1;font-size:12px;color:var(--ink2);margin-top:-2px}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%;font:13px var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--ground);color:var(--ink);text-align:right}
+.switch{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-weight:500}
+.switch input{accent-color:var(--accent);width:16px;height:16px}
+.note{font-size:12.5px;color:var(--ink2);margin:6px 0 0}
+.ctable{width:100%;border-collapse:collapse;font:12px var(--mono);font-variant-numeric:tabular-nums}
+.ctable td{padding:2px 0;border-bottom:1px solid var(--soft)} .ctable td:last-child{text-align:right}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.foot{color:var(--ink2);font-size:12px;margin-top:14px;max-width:90ch}
+.notice{font-size:13px;margin:0;padding-left:18px} .notice li{margin-bottom:4px}
+</style>
+
+<div class="wrap">
+<header>
+  <div>
+    <h1>Halley's Comet Timeline</h1>
+    <p class="sub">Two-body orbit of 1P/Halley from its 1986 perihelion. Scrub or play one full period and watch Kepler's equation at work: decades crawling past Neptune, a few weeks whipping around the Sun.</p>
+  </div>
+  <div class="units">μ☉ = 1.32712×10¹¹ km³/s² · 1 AU = 149,597,871 km<br>year = 365.25 d · elements approximate</div>
+</header>
+
+<div class="presets" role="group" aria-label="Presets">
+  <span class="lab">Moments</span>
+  <button id="p-peri" data-p="peri" aria-pressed="true">1986 perihelion</button>
+  <button id="p-aph" data-p="aph" aria-pressed="false">1 Jan 2024 (near aphelion)</button>
+  <button id="p-ret" data-p="ret" aria-pressed="false">Return (two-body: Dec 2060)</button>
+  <button id="p-in" data-p="inside" aria-pressed="false">Leaving 1 AU (day 39)</button>
+</div>
+
+<div class="main">
+  <section class="stage" aria-label="Orbit view">
+    <div class="canvasbox">
+      <canvas id="cv" role="img" aria-label="Orbit of Halley's comet with the planets' circular orbits. Drag to pan, scroll to zoom."></canvas>
+      <div class="overlay" role="group" aria-label="Zoom">
+        <button class="chip" id="v-inner" aria-pressed="true">Inner solar system</button>
+        <button class="chip" id="v-whole" aria-pressed="false">Whole orbit</button>
+      </div>
+      <div class="legend" id="legend">own orbital plane · clockwise = retrograde</div>
+    </div>
+    <div class="stripbox"><canvas id="strip" role="img" aria-label="Distance from the Sun versus time over one period, with a cursor at the current time"></canvas></div>
+    <div class="timebar">
+      <button id="play" aria-label="Play or pause">Play</button>
+      <input type="range" id="scrub" min="0" max="74.83" step="0.0005" value="0" aria-label="Years since the 9 Feb 1986 perihelion">
+      <input type="number" class="tn" id="tyr" step="0.001" min="0" value="0" aria-label="Years since perihelion (number)">
+      <output id="tnow" for="scrub" aria-live="off">0.000 yr</output>
+    </div>
+    <div class="readouts" aria-live="off">
+      <div class="ro"><div class="k">Date (two-body)</div><div class="v" id="r-date">—</div><div class="n" id="r-dec">&nbsp;</div></div>
+      <div class="ro"><div class="k">Distance r</div><div class="v" id="r-r">—</div><div class="n" id="r-rn">&nbsp;</div></div>
+      <div class="ro"><div class="k">Speed v</div><div class="v" id="r-v">—</div><div class="n">vis-viva</div></div>
+      <div class="ro"><div class="k">True anomaly θ</div><div class="v" id="r-th">—</div><div class="n">from perihelion</div></div>
+      <div class="ro"><div class="k">Eccentric anomaly E</div><div class="v" id="r-E">—</div><div class="n" id="r-it">&nbsp;</div></div>
+      <div class="ro"><div class="k">Mean anomaly M<sub>e</sub></div><div class="v" id="r-M">—</div><div class="n">M<sub>e</sub> = n t</div></div>
+      <div class="ro"><div class="k">Where</div><div class="v" id="r-where"><span class="pill neutral">—</span></div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Orbital elements</h2>
+      <div class="field"><label for="q">Perihelion q (AU)</label><input type="number" id="q-n" step="0.001" min="0.2" max="2" aria-label="Perihelion distance value"><input type="range" id="q" min="0.2" max="2" step="0.001"></div>
+      <div class="field"><label for="e">Eccentricity e</label><input type="number" id="e-n" step="0.0005" min="0.90" max="0.99" aria-label="Eccentricity value"><input type="range" id="e" min="0.90" max="0.99" step="0.0005"><div class="hint">Halley: q ≈ 0.586 AU, e ≈ 0.967 (approximate). Changing e by 0.0005 moves the period by about 1.7 years.</div></div>
+      <table class="ctable" aria-label="Derived orbit quantities">
+        <tr><td>Semimajor axis a</td><td id="c-a">—</td></tr>
+        <tr><td>Aphelion r<sub>a</sub></td><td id="c-Q">—</td></tr>
+        <tr><td>Period T</td><td id="c-T">—</td></tr>
+        <tr><td>v at perihelion</td><td id="c-vq">—</td></tr>
+        <tr><td>v at aphelion</td><td id="c-vQ">—</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Time near the Sun</h2>
+      <table class="ctable" aria-label="Times from Kepler's equation">
+        <tr><td>Inside 1 AU (Earth)</td><td id="c-in1">—</td></tr>
+        <tr><td>Inside 1.524 AU (Mars)</td><td id="c-in2">—</td></tr>
+        <tr><td>Perihelion → 5.2 AU</td><td id="c-t5">—</td></tr>
+        <tr><td>Beyond 30.1 AU (Neptune)</td><td id="c-b30">—</td></tr>
+        <tr><td>Two-body aphelion</td><td id="c-aph">—</td></tr>
+        <tr><td>Two-body return</td><td id="c-ret">—</td></tr>
+      </table>
+      <p class="note">From r → E → M<sub>e</sub> → t: cos E = (1 − r/a)/e, M<sub>e</sub> = E − e sin E, t = M<sub>e</sub>/n. e rounded to 0.967 gives a Dec 2060 return; unrounded e ≈ 0.96714 gives T ≈ 75.31 yr (mid-2061). Perturbations shift each real return by months to years.</p>
+    </div>
+
+    <div class="card">
+      <h2>Display</h2>
+      <label class="switch"><input type="checkbox" id="hl" checked> Highlight the arc inside Earth's orbit radius</label>
+      <label class="switch"><input type="checkbox" id="pl" checked> Planet orbits (circles) and labels</label>
+      <h2 style="margin-top:12px">What to notice</h2>
+      <ul class="notice">
+        <li>Press Play in <b>Whole orbit</b>: the comet crawls for decades, then rounds the Sun in a blink.</li>
+        <li>In <b>Inner solar system</b> play slows down 100×: inside 1 AU lasts 78 days of a 75-year orbit.</li>
+        <li>Slide <b>e</b> with q fixed: T swings by decades, the time inside 1 AU barely moves.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<p class="foot">Model: Sun + comet two-body problem; no planetary perturbations or outgassing. Orbit drawn clockwise as seen from ecliptic north (i ≈ 162° > 90°, retrograde); inclination otherwise ignored; perihelion along +x; planets are circles of radius 0.387, 0.723, 1, 1.524, 5.203, 9.537, 19.19, 30.1 AU. Kepler's equation solved by Newton's method from E₀ = π. Dates add Julian years to 9 Feb 1986 00:00 UT and are two-body estimates. Companion to the AESP 420 lecture example "Halley's comet" (11/10).</p>
+</div>
+
+<script>
+(()=>{
+const MU=1.32712e11, AU=149597871, YR=365.25*86400, DAY=86400;
+const T0=Date.UTC(1986,1,9);
+const PLANETS=[['Mercury',0.387],['Venus',0.723],['Earth',1],['Mars',1.524],['Jupiter',5.203],['Saturn',9.537],['Uranus',19.19],['Neptune',30.1]];
+const $=id=>document.getElementById(id);
+const st={q:0.586,e:0.967,t:0,view:'inner',hl:true,pl:true};
+let O={};
+function orbit(){ // derived quantities for the current q, e
+  const a=st.q/(1-st.e), aK=a*AU, T=2*Math.PI*Math.sqrt(aK**3/MU), n=2*Math.PI/T;
+  const vis=r=>Math.sqrt(MU*(2/(r*AU)-1/aK));
+  const tof=r=>{ if(r<=st.q) return 0; if(r>=a*(1+st.e)) return T/2; const E=Math.acos((1-r/a)/st.e); return (E-st.e*Math.sin(E))/n; };
+  O={a,aK,T,n,Q:a*(1+st.e),vis,tof,t1:tof(1),t2:tof(1.524),t5:tof(5.2),t30:tof(30.1)};
+}
+function kepler(M){ // Newton from E0 = pi
+  const e=st.e; let E=Math.PI, k=0;
+  for(k=1;k<=50;k++){ const d=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E)); E-=d; if(Math.abs(d)<1e-13) break; }
+  return {E,k};
+}
+function stateAt(tsec){
+  const M=((O.n*tsec)%(2*Math.PI)+2*Math.PI)%(2*Math.PI); const {E,k}=kepler(M); const e=st.e;
+  const r=O.a*(1-e*Math.cos(E));
+  let th=2*Math.atan2(Math.sqrt(1+e)*Math.sin(E/2),Math.sqrt(1-e)*Math.cos(E/2)); if(th<0) th+=2*Math.PI;
+  return {M,E,th,r,k};
+}
+const deg=x=>x*180/Math.PI;
+function fmtDate(ms){const d=new Date(ms); return d.toISOString().slice(0,10);}
+function decYear(ms){const d=new Date(ms), y=d.getUTCFullYear(), a=Date.UTC(y,0,1), b=Date.UTC(y+1,0,1); return y+(ms-a)/(b-a);}
+function fr(r){return r<10? r.toFixed(3):r.toFixed(2);}
+function fv(v){return v>=10? v.toFixed(2):v.toFixed(4);}
+function fdays(s){const d=s/DAY; return d<100? d.toFixed(2)+' d': d.toFixed(1)+' d';}
+
+// ---------- bindings
+function bind(id,key,fmt){ const r=$(id), nn=$(id+'-n');
+  const set=v=>{v=+v; const lo=+r.min, hi=+r.max; if(!isFinite(v)) v=lo; v=Math.min(hi,Math.max(lo,v)); st[key]=v; r.value=v; nn.value=fmt(v);};
+  r.addEventListener('input',()=>{set(r.value); clearPreset(); elemsChanged();});
+  nn.addEventListener('change',()=>{set(nn.value); clearPreset(); elemsChanged();});
+  return set; }
+const setQ=bind('q','q',v=>v.toFixed(3)), setE=bind('e','e',v=>v.toFixed(4));
+function clearPreset(){document.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed','false'));}
+function elemsChanged(){ const frac=O.T? st.t/O.T:0; orbit(); st.t=Math.min(O.T,frac*O.T); tables(); syncTime(); draw(); }
+function tables(){
+  $('c-a').textContent=O.a.toFixed(2)+' AU'; $('c-Q').textContent=O.Q.toFixed(2)+' AU'; $('c-T').textContent=(O.T/YR).toFixed(2)+' yr';
+  $('c-vq').textContent=fv(O.vis(st.q))+' km/s'; $('c-vQ').textContent=fv(O.vis(O.Q))+' km/s';
+  $('c-in1').textContent= st.q<1? fdays(2*O.t1):'never';
+  $('c-in2').textContent= st.q<1.524? fdays(2*O.t2):'never';
+  $('c-t5').textContent= O.Q>5.2&&st.q<5.2? fdays(O.t5):'—';
+  $('c-b30').textContent= O.Q>30.1? (100*(1-2*O.t30/O.T)).toFixed(2)+' % of T':'never';
+  $('c-aph').textContent=fmtDate(T0+O.T/2*1000); $('c-ret').textContent=fmtDate(T0+O.T*1000);
+  const s=$('scrub'); s.max=(O.T/YR).toFixed(4); $('tyr').max=(O.T/YR).toFixed(4);
+}
+function setT(tsec){ st.t=Math.min(O.T,Math.max(0,tsec)); syncTime(); draw(); }
+function syncTime(){ const y=st.t/YR; $('scrub').value=y; $('tyr').value=y.toFixed(3); readouts(); }
+$('scrub').addEventListener('input',e=>{ clearPreset(); st.t=(+e.target.value)*YR; $('tyr').value=(+e.target.value).toFixed(3); readouts(); draw(); });
+$('tyr').addEventListener('change',e=>{ clearPreset(); setT((+e.target.value)*YR); });
+$('hl').addEventListener('change',e=>{st.hl=e.target.checked; draw();});
+$('pl').addEventListener('change',e=>{st.pl=e.target.checked; draw();});
+
+function readouts(){
+  const s=stateAt(st.t), ms=T0+st.t*1000;
+  $('r-date').textContent=fmtDate(ms); $('r-dec').textContent=decYear(ms).toFixed(3)+' · t = '+(st.t/DAY<400? (st.t/DAY).toFixed(2)+' d':(st.t/YR).toFixed(3)+' yr');
+  $('r-r').textContent=fr(s.r)+' AU'; $('r-rn').textContent=Math.round(s.r*AU).toLocaleString('en-US')+' km';
+  $('r-v').textContent=fv(O.vis(s.r))+' km/s';
+  const wrap=x=>{ let v=((x%360)+360)%360; if(v>359.995||Math.abs(v)<0.005) v=0; return v; };
+  $('r-th').textContent=wrap(deg(s.th)).toFixed(2)+'°'; $('r-E').textContent=wrap(deg(s.E)).toFixed(2)+'°'; const Md=wrap(deg(s.M)); $('r-M').textContent=Md.toFixed(Md>1e-6&&Md<10?4:2)+'°';
+  $('r-it').textContent='Newton: '+s.k+' iterations';
+  let w=['neutral','between Mars and Neptune'];
+  if(Math.abs(s.r-1)<5e-4) w=['warn','crossing Earth’s orbit radius'];
+  else if(s.r<1) w=['good','inside Earth’s orbit radius'];
+  else if(s.r<1.524) w=['good','inside Mars’s orbit radius'];
+  else if(s.r>30.1) w=['bad','beyond Neptune (30.1 AU)'];
+  $('r-where').innerHTML=`<span class="pill ${w[0]}">${w[1]}</span>`;
+  $('tnow').textContent=(st.t/YR).toFixed(3)+' yr';
+}
+
+// ---------- drawing
+const cv=$('cv'), ctx=cv.getContext('2d'), sc=$('strip'), sx=sc.getContext('2d'); let W=0,H=0,SW=0,SH=0,DPR=1;
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let view={cx:0,cy:0,scale:1};
+function fitView(k){ st.view=k;
+  if(k==='inner'){ view.cx=0; view.cy=0; view.scale=Math.min(W,H)/4.8; }
+  else { const xl=-O.Q-2, xr=32; view.cx=(xl+xr)/2; view.cy=0; view.scale=Math.min(W/(xr-xl),H/64); }
+  $('v-inner').setAttribute('aria-pressed',k==='inner'); $('v-whole').setAttribute('aria-pressed',k==='whole'); draw(); }
+const X=x=>W/2+(x-view.cx)*view.scale, Y=y=>H/2-(y-view.cy)*view.scale;
+function resize(){ DPR=window.devicePixelRatio||1; let r=cv.getBoundingClientRect(); W=r.width; H=r.height; cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+  r=sc.getBoundingClientRect(); SW=r.width; SH=r.height; sc.width=Math.round(SW*DPR); sc.height=Math.round(SH*DPR);
+  if(!view.init){view.init=true; fitView(st.view);} else draw(); }
+function pos(r,th){return [r*Math.cos(th), -r*Math.sin(th)];} // clockwise (retrograde)
+function draw(){
+  if(!W) return; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H);
+  // grid (1 AU or 5 AU)
+  const g=view.scale>40?1:5; ctx.strokeStyle=css('--grid'); ctx.lineWidth=1; ctx.beginPath();
+  const x0=view.cx-W/2/view.scale, x1=view.cx+W/2/view.scale, y0=view.cy-H/2/view.scale, y1=view.cy+H/2/view.scale;
+  for(let x=Math.floor(x0/g)*g;x<=x1;x+=g){ctx.moveTo(X(x),0);ctx.lineTo(X(x),H);} for(let y=Math.floor(y0/g)*g;y<=y1;y+=g){ctx.moveTo(0,Y(y));ctx.lineTo(W,Y(y));} ctx.stroke();
+  // planets
+  if(st.pl){ ctx.font='11px '+css('--body'); ctx.textAlign='center';
+    for(const [nm,R] of PLANETS){ const pr=R*view.scale; if(pr<3) continue;
+      ctx.strokeStyle=nm==='Earth'?css('--earth'):css('--moon'); ctx.globalAlpha=nm==='Earth'?0.9:0.6; ctx.lineWidth=nm==='Earth'?1.4:1;
+      ctx.beginPath(); ctx.arc(X(0),Y(0),pr,0,7); ctx.stroke(); ctx.globalAlpha=1;
+      if(pr>30){ const an={Mercury:1.6,Venus:1.95,Earth:2.75,Mars:2.3}[nm]||1.9; ctx.fillStyle=nm==='Earth'?css('--earth'):css('--ink2');
+        ctx.fillText(nm,X(R*Math.cos(an)),Y(R*Math.sin(an))-4); } } }
+  // orbit
+  const N=1400; ctx.lineWidth=1.8; ctx.strokeStyle=css('--accent'); ctx.beginPath();
+  for(let i=0;i<=N;i++){ const th=-Math.PI+2*Math.PI*i/N, r=O.a*(1-st.e**2)/(1+st.e*Math.cos(th)); const p=pos(r,th); i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])); } ctx.stroke();
+  if(st.hl && st.q<1){ const thc=Math.acos((O.a*(1-st.e**2)-1)/st.e); ctx.strokeStyle=css('--earth'); ctx.lineWidth=4; ctx.beginPath();
+    for(let i=0;i<=200;i++){ const th=-thc+2*thc*i/200, r=O.a*(1-st.e**2)/(1+st.e*Math.cos(th)); const p=pos(r,th); i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])); } ctx.stroke(); }
+  // sun
+  ctx.fillStyle=css('--sun'); ctx.beginPath(); ctx.arc(X(0),Y(0),Math.max(4,0.00465*view.scale),0,7); ctx.fill();
+  // comet + anti-sunward tail
+  const s=stateAt(st.t), p=pos(s.r,s.th), cx=X(p[0]), cy=Y(p[1]);
+  if(s.r<4){ const L=Math.min(60,40/s.r), ux=p[0]/s.r, uy=p[1]/s.r; const gr=ctx.createLinearGradient(cx,cy,cx+ux*L,cy-uy*L);
+    gr.addColorStop(0,css('--accent2')); gr.addColorStop(1,'rgba(0,0,0,0)'); ctx.strokeStyle=gr; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+ux*L,cy-uy*L); ctx.stroke(); }
+  ctx.fillStyle=css('--panel'); ctx.strokeStyle=css('--accent2'); ctx.lineWidth=2.5; ctx.beginPath(); ctx.arc(cx,cy,5.5,0,7); ctx.fill(); ctx.stroke();
+  // scale bar
+  const sb=st.view==='inner'||view.scale>40?1:10; ctx.strokeStyle=css('--ink2'); ctx.fillStyle=css('--ink2'); ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(12,H-14); ctx.lineTo(12+sb*view.scale,H-14); ctx.stroke(); ctx.font='11px '+css('--mono'); ctx.textAlign='left'; ctx.fillText(sb+' AU',14,H-20);
+  $('legend').textContent=(W<520?'clockwise = retrograde · ':'own orbital plane · clockwise = retrograde · play ')+(st.view==='inner'?'0.05 yr/s':'5 yr/s');
+  drawStrip(s);
+}
+function drawStrip(s){
+  if(!SW) return; sx.setTransform(DPR,0,0,DPR,0,0); sx.clearRect(0,0,SW,SH);
+  const L=38,R=10,Tp=10,B=24, pw=SW-L-R, ph=SH-Tp-B, rmax=Math.max(36,Math.ceil(O.Q+1));
+  const XX=t=>L+pw*t/O.T, YY=r=>Tp+ph*(1-r/rmax);
+  sx.font='11px '+css('--mono'); sx.fillStyle=css('--ink2'); sx.strokeStyle=css('--grid'); sx.lineWidth=1; sx.textAlign='right';
+  const nst=x=>{const p=Math.pow(10,Math.floor(Math.log10(x))),f=x/p; return Math.max(10,(f<=1?1:f<=2?2:f<=5?5:10)*p);}, dr=nst(rmax/7), dy=nst(O.T/YR/(SW<520?5:10));
+  for(let r=0;r<=rmax;r+=dr){ sx.beginPath(); sx.moveTo(L,YY(r)); sx.lineTo(L+pw,YY(r)); sx.stroke(); sx.fillText(r,L-5,YY(r)+4); }
+  sx.textAlign='center'; const y0=1986; for(let y=Math.ceil(1986/dy)*dy;y<=y0+O.T/YR;y+=dy){ const t=(Date.UTC(y,0,1)-T0)/1000; if(t<0||t>O.T) continue; sx.fillText(y,XX(t),SH-7); }
+  sx.save(); sx.translate(10,Tp+ph/2); sx.rotate(-Math.PI/2); sx.fillText('r (AU)',0,0); sx.restore();
+  for(const [rv,c] of [[1,'--earth'],[1.524,'--lp'],[30.1,'--moon']]){ sx.strokeStyle=css(c); sx.setLineDash([4,4]); sx.beginPath(); sx.moveTo(L,YY(rv)); sx.lineTo(L+pw,YY(rv)); sx.stroke(); }
+  sx.textAlign='left'; sx.fillStyle=css('--ink2'); sx.fillText('Neptune 30.1 AU',L+5,YY(30.1)-4); if(rmax<60) sx.fillText('Mars 1.5, Earth 1 AU',L+pw/2-60,YY(1.524)-4);
+  sx.setLineDash([]); sx.strokeStyle=css('--accent'); sx.lineWidth=1.6; sx.beginPath();
+  for(let i=0;i<=600;i++){ const t=O.T*i/600, r=stateAt(t).r; i?sx.lineTo(XX(t),YY(r)):sx.moveTo(XX(t),YY(r)); } sx.stroke();
+  sx.strokeStyle=css('--ink'); sx.lineWidth=1; sx.beginPath(); sx.moveTo(XX(st.t),Tp); sx.lineTo(XX(st.t),Tp+ph); sx.stroke();
+  sx.fillStyle=css('--accent2'); sx.beginPath(); sx.arc(XX(st.t),YY(s.r),4,0,7); sx.fill();
+}
+// ---------- play
+let anim=false, last=0;
+$('play').onclick=()=>{ anim=!anim; $('play').textContent=anim?'Pause':'Play'; if(anim){ if(st.t>=O.T-1) st.t=0; last=0; requestAnimationFrame(tick);} };
+function tick(ts){ if(!anim) return; const dt=last?(ts-last)/1000:0; last=ts; const rate=(st.view==='inner'?0.05:5)*YR;
+  st.t+=dt*rate; if(st.t>=O.T){ st.t=O.T; anim=false; $('play').textContent='Play'; }
+  syncTime(); draw(); if(anim) requestAnimationFrame(tick); }
+// ---------- pan / zoom
+let drag=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId); drag={x:e.clientX,y:e.clientY,cx:view.cx,cy:view.cy};});
+cv.addEventListener('pointermove',e=>{ if(!drag) return; view.cx=drag.cx-(e.clientX-drag.x)/view.scale; view.cy=drag.cy+(e.clientY-drag.y)/view.scale; draw(); });
+cv.addEventListener('pointerup',()=>drag=null); cv.addEventListener('pointercancel',()=>drag=null);
+cv.addEventListener('wheel',e=>{ e.preventDefault(); const r=cv.getBoundingClientRect(), px=e.clientX-r.left, py=e.clientY-r.top;
+  const x0=(px-W/2)/view.scale+view.cx, y0=-(py-H/2)/view.scale+view.cy; view.scale*=Math.exp(-e.deltaY*0.0015);
+  view.cx=x0-(px-W/2)/view.scale; view.cy=y0+(py-H/2)/view.scale; draw(); },{passive:false});
+$('v-inner').onclick=()=>fitView('inner'); $('v-whole').onclick=()=>fitView('whole');
+// ---------- presets
+const PRE={
+  peri:()=>({t:0,view:'inner'}),
+  aph:()=>({t:(Date.UTC(2024,0,1)-T0)/1000,view:'whole'}),
+  ret:()=>({t:O.T,view:'inner'}),
+  inside:()=>({t:O.t1,view:'inner'})
+};
+document.querySelectorAll('.presets button').forEach(b=>b.onclick=()=>{
+  anim=false; $('play').textContent='Play';
+  setQ(0.586); setE(0.967); orbit(); tables(); const p=PRE[b.dataset.p]();
+  document.querySelectorAll('.presets button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+  st.hl=true; $('hl').checked=true; st.t=p.t; syncTime(); fitView(p.view); });
+// ---------- init
+setQ(st.q); setE(st.e); orbit(); tables(); syncTime();
+new ResizeObserver(resize).observe(cv); new ResizeObserver(resize).observe(sc);
+window.__halley={stateAt,orbit:()=>O,st};
+})();
+</script>
+</html>
