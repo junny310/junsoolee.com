@@ -1,0 +1,18 @@
+# Old address: new address. Each old one becomes a small forwarding page
+# (_plugins/redirects.rb), so links that students saved keep working.
+/assets/courses/aesp420-fall-2026/MachWaves_dashboard.html: /assets/courses/aesp420/MachWaves_dashboard.html
+/assets/courses/aesp420-fall-2026/Takeoff_LaPaz_dashboard.html: /assets/courses/aesp420/Takeoff_LaPaz_dashboard.html
+/assets/courses/aesp420-fall-2026/ThrustPowerRequired_dashboard.html: /assets/courses/aesp420/ThrustPowerRequired_dashboard.html
+/assets/courses/aesp420-fall-2026/WindTunnelModel_vs_Aircraft.html: /assets/courses/aesp420/WindTunnelModel_vs_Aircraft.html
+/teaching/aesp420-fall-2026/: /teaching/aesp420/
+/assets/courses/aesp420-fall-2027/AESP420_F27_Grade_Calculator.html: /assets/courses/aesp420/AESP420_Grade_Calculator.html
+/teaching/aesp420-fall-2027/: /teaching/aesp420/
+/assets/courses/aesp466-spring-2027/AESP466_S27_Grade_Calculator.html: /assets/courses/aesp466/AESP466_Grade_Calculator.html
+/teaching/aesp466-spring-2027/: /teaching/aesp466/
+/assets/courses/emch367-fall-2026/pid_controller_lab.html: /assets/courses/emch367/pid_controller_lab.html
+/assets/courses/emch367-fall-2026/reflected_inertia.html: /assets/courses/emch367/reflected_inertia.html
+/assets/courses/emch367-fall-2026/servo_motor_lab.html: /assets/courses/emch367/servo_motor_lab.html
+/assets/courses/emch367-fall-2026/shake_table_lab.html: /assets/courses/emch367/shake_table_lab.html
+/teaching/emch367-fall-2026/: /teaching/emch367/
+/assets/courses/emch367-fall-2027/EMCH367_F27_Grade_Calculator.html: /assets/courses/emch367/EMCH367_Grade_Calculator.html
+/teaching/emch367-fall-2027/: /teaching/emch367/

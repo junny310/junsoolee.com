@@ -15,12 +15,11 @@
 <div class="table-responsive">
   <table class="table table-sm" style="table-layout: fixed; width: 100%; min-width: 30rem;">
     <colgroup>
-      <col style="width: 56%">
-      <col style="width: 14%">
-      <col style="width: 30%">
+      <col style="width: 80%">
+      <col style="width: 20%">
     </colgroup>
     <thead>
-      <tr><th>File</th><th>Type</th><th>Updated</th></tr>
+      <tr><th>File</th><th>Type</th></tr>
     </thead>
     <tbody>
       {%- for f in files -%}
@@ -29,7 +28,6 @@
       <tr>
         <td style="overflow-wrap: break-word;"><a href="{{ f.path | relative_url }}">{{ nice }}</a></td>
         <td>{{ f.extname | remove: '.' | upcase }}</td>
-        <td>{{ f.modified_time | date: '%b %d, %Y' }}</td>
       </tr>
       {%- endfor -%}
     </tbody>
